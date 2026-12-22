@@ -1,0 +1,28 @@
+<launch>
+  <!-- false: 静态地图 + AMCL；true: Cartographer 在线建图/定位。 -->
+  <arg name="map" default="compact" />
+  <arg name="use_cartographer" default="false" />
+
+  <group unless="$(arg use_cartographer)">
+    <node name="map_server" pkg="map_server" type="map_server"
+          args="$(find nav_global_planner)/maps/$(arg map)/$(arg map).yaml" />
+    <node name="amcl" pkg="amcl" type="amcl" output="screen">
+      <rosparam file="$(find nav_global_planner)/config/amcl_params.yaml" command="load" />
+      <param name="global_frame_id" value="map" />
+      <param name="odom_frame_id" value="odom" />
+      <param name="base_frame_id" value="base_footprint" />
+      <remap from="scan" to="/scan" />
+    </node>
+  </group>
+
+  <group if="$(arg use_cartographer)">
+    <node name="cartographer_node" pkg="cartographer_ros" type="cartographer_node"
+          args="-configuration_directory $(find nav_global_planner)/config/cartographer
+                -configuration_basename cartographer_imu.lua"
+          output="screen">
+      <remap from="scan" to="/scan" />
+    </node>
+    <node name="cartographer_occupancy_grid_node" pkg="cartographer_ros"
+          type="cartographer_occupancy_grid_node" args="-resolution 0.05" />
+  </group>
+</launch>

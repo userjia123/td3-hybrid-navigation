@@ -1,0 +1,257 @@
+# ============================================================================
+#  TEB Local Planner 参数配置
+#  机器人类型: 四轮差速驱动 (Four-Wheel Differential Drive)
+#  机器人尺寸: 0.305m × 0.230m (base_link)
+#  轮子配置: 4轮，轮距0.30m，轴距0.20m
+# ============================================================================
+TebLocalPlannerROS:
+
+  # ===== 基础配置 =====
+  odom_topic: odom                    # 里程计话题名称
+  map_frame: map                      # 地图坐标系
+
+  # ===== 轨迹时域配置 =====
+  teb_autosize: true                  # 自动调整轨迹时间长度
+  dt_ref: 0.25                        # 轨迹点时间间隔（秒）
+                                      # 建议: 0.3-0.5，值越小轨迹越精细但计算量越大
+                                      # 0.5→0.3 可以提高轨迹精度
+  dt_hysteresis: 0.1                  # 时间间隔浮动范围
+  min_samples: 3                      # 最少轨迹采样点数
+  max_samples: 500                    # 最多轨迹采样点数（防止计算爆炸）
+
+  global_plan_overwrite_orientation: true   # 用TEB计算的朝向覆盖全局路径
+  allow_init_with_backwards_motion: false   # 不允许初始化为倒车
+  max_global_plan_lookahead_dist: 2.0       # 全局路径前瞻距离（米）
+  global_plan_viapoint_sep: -1              # 全局路径关键点间隔（-1=禁用）
+
+  via_points_ordered: false           # 关键点是否必须按顺序通过
+  exact_arc_length: false             # 是否使用精确弧长计算（false更快）
+  force_reinit_new_goal_dist: 1.0     # 新目标距离超过此值时强制重新初始化
+  feasibility_check_no_poses: 3       # 可行性检查的轨迹点数（3-5合适）
+  publish_feedback: false             # 是否发布反馈信息（调试时可开启）
+
+  # ===== 机器人运动学约束 =====
+  # 🔧 根据你的四轮差速机器人特性配置
+  max_vel_x: 0.4                     # 最大前进线速度 (m/s)
+                                      # 建议: 室内0.2-0.3, 室外0.3-0.5
+                                      # 降低到0.25提升安全性
+  max_vel_x_backwards: 0.2           # 最大倒车速度 (m/s)
+                                      # 通常为max_vel_x的50-70%
+  max_vel_y: 0.0                      # 最大侧向速度 (m/s)
+                                      # 差速驱动=0
+  max_vel_theta: 0.8                  # 最大角速度 (rad/s)
+                                      # 建议: 0.5-1.0, 降低到0.6更平滑
+  acc_lim_x: 0.6                      # 最大线加速度 (m/s²)
+                                      # 建议: 0.3-0.5
+  acc_lim_theta: 1.0                  # 最大角加速度 (rad/s²)
+                                      # 建议: 0.5-1.0
+
+  # ===== 四轮差速驱动专用参数 =====
+  min_turning_radius: 0.0             # 最小转弯半径（米）
+                                      # ⚠️ 四轮差速可原地转弯，必须设为0！
+                                      # 你原来设置0.5是错误的
+  wheelbase: 0.30                     # 轮距（米）- 左右轮中心距离
+                                      # 根据URDF: 左右轮y坐标±0.15，轮距=0.30
+                                      # ⚠️ 你原来设置0.31不准确
+  cmd_angle_instead_rotvel: false     # 输出角速度而非转向角
+                                      # 差速驱动=false
+
+  # ===== 机器人轮廓配置 =====
+  footprint_model:
+    # ⚠️ 重要修改: 改用polygon多边形轮廓
+    type: "polygon"                   # 轮廓类型: polygon（多边形）
+                                      # circular太不准确，会导致碰撞
+
+    # 矩形轮廓顶点（顺时针或逆时针）
+    # 根据URDF实际尺寸 + 轮子 + 安全裕度计算:
+    # base_link: 0.305×0.230
+    # 轮子位置: x∈[-0.1,0.1], y∈[-0.15,0.15]
+    # 轮子半径: 0.06
+    # 安全裕度: 0.03
+    vertices: [
+      [0.16, 0.18],                   # 右前 (0.1+0.06, 0.15+0.03)
+      [0.16, -0.18],                  # 右后
+      [-0.16, -0.18],                 # 左后 (-0.1-0.06, -0.15-0.03)
+      [-0.16, 0.18]                   # 左前
+    ]
+
+    # 如果仍想用圆形（不推荐），至少要改大半径:
+    # type: "circular"
+    # radius: 0.22                    # 至少要0.22才能包住机器人
+
+  # ===== 目标容差 =====
+  xy_goal_tolerance: 0.20             # 位置到达容差（米）
+                                      # 0.2→0.15 更精确
+  yaw_goal_tolerance: 0.15            # 朝向到达容差（弧度）≈8.6度
+                                      # 0.1→0.15 更宽松，避免原地调整过久
+  free_goal_vel: false                # 到达目标时是否允许有速度
+                                      # false=必须停稳
+  complete_global_plan: true          # 是否尝试跟随整条全局路径
+
+  # ===== 障碍物避让 =====
+  min_obstacle_dist: 0.008             # 与障碍物最小距离（米）
+                                      # 0.25→0.30 更安全
+                                      # 建议: 机器人半径 + 0.1~0.15
+  inflation_dist: 0.15                # 障碍物预膨胀距离（米）
+                                      # 0.4→0.45，影响避障提前量
+  dynamic_obstacle_inflation_dist: 0.5  # 动态障碍物膨胀距离
+  include_dynamic_obstacles: true     # 考虑动态障碍物
+  include_costmap_obstacles: true     # 使用代价地图障碍物
+  costmap_obstacles_behind_robot_dist: 1.5  # 后方障碍物考虑距离（米）
+  obstacle_poses_affected: 20         # 障碍物影响的轨迹点数
+                                      # 15→20，更好的避障
+
+  legacy_obstacle_association: false  # 使用新的障碍物关联算法
+  obstacle_association_force_inclusion_factor: 1.5  # 强制包含障碍物的因子
+  obstacle_association_cutoff_factor: 5.0           # 障碍物关联截断因子
+
+  costmap_converter_plugin: ""        # 代价地图转换插件
+                                      # 空字符串=直接使用栅格点作为障碍物
+                                      # 可选: "costmap_converter::CostmapToPolygonsDBSMCP"
+  costmap_converter_spin_thread: true # 转换器独立线程
+  costmap_converter_rate: 5           # 转换频率(Hz)
+
+  # ===== 轨迹优化参数 =====
+  no_inner_iterations: 4              # 内循环优化次数
+                                      # 3→5，提高轨迹质量
+  no_outer_iterations: 3              # 外循环优化次数
+                                      # 3→4，提高整体质量
+  optimization_activate: true         # 启用优化
+  optimization_verbose: false         # 优化详细日志（调试用）
+  penalty_epsilon: 0.1                # 惩罚函数平滑参数
+
+  # ===== 优化权重 =====
+  # 数值越大，该目标在优化中的重要性越高
+  weight_max_vel_x: 2.0               # 最大速度权重
+  weight_max_vel_y: 2.0               # 侧向速度权重（差速=0无影响）
+  weight_max_vel_theta: 1.0           # 最大角速度权重
+  weight_acc_lim_x: 1.0               # 线加速度限制权重
+  weight_acc_lim_y: 1.0               # 侧向加速度权重（差速=0无影响）
+  weight_acc_lim_theta: 1.0           # 角加速度限制权重
+  weight_kinematics_nh: 1000.0        # 非完整约束权重
+                                      # 高值=严格遵守运动学约束
+  weight_kinematics_forward_drive: 10.0  # 前进偏好权重
+                                      # 1→10，更倾向前进而非倒车
+  weight_kinematics_turning_radius: 1.0  # 转弯半径权重
+  weight_optimaltime: 1.0             # 时间最优权重
+  weight_shortest_path: 0.0           # 最短路径权重（通常不用）
+  weight_obstacle: 50.0               # 避障权重
+                                      # 越大越远离障碍物
+  weight_inflation: 0.2               # 膨胀层权重
+  weight_dynamic_obstacle: 10.0       # 动态障碍物权重
+  weight_dynamic_obstacle_inflation: 0.2  # 动态障碍物膨胀权重
+  weight_viapoint: 1.0                # 途经点权重
+  weight_adapt_factor: 2.0            # 自适应权重因子
+
+  # ===== 并行规划（多候选路径）=====
+  enable_homotopy_class_planning: false  # 是否启用多路径规划
+                                      # false: 性能优先，单一轨迹 ✓ (推荐)
+                                      # true:  多候选路径，计算量大
+                                      # ⚠️ 你已正确设置为false
+  enable_multithreading: true         # 多线程（仅多路径时有效）
+  simple_exploration: false           # 简单探索模式
+  max_number_classes: 4               # 最大候选路径数（多路径时）
+  selection_cost_hysteresis: 1.0      # 路径切换滞后
+  selection_prefer_initial_plan: 0.95 # 初始路径偏好
+  selection_obst_cost_scale: 100.0    # 障碍物代价缩放
+  selection_alternative_time_cost: false  # 备选路径时间代价
+
+  roadmap_graph_no_samples: 15        # 路网采样点数
+  roadmap_graph_area_width: 5.0       # 路网宽度（米）
+  roadmap_graph_area_length_scale: 1.0  # 路网长度缩放
+  h_signature_prescaler: 0.5          # 同伦类签名预缩放
+  h_signature_threshold: 0.1          # 同伦类签名阈值
+  obstacle_heading_threshold: 0.45    # 障碍物朝向阈值
+  switching_blocking_period: 0.0      # 路径切换阻塞期
+  viapoints_all_candidates: true      # 所有候选路径考虑途经点
+  delete_detours_backwards: true      # 删除向后迂回
+  max_ratio_detours_duration_best_duration: 3.0  # 迂回最大时长比
+  visualize_hc_graph: false           # 可视化同伦图（调试用）
+  visualize_with_time_as_z_axis_scale: false  # 时间作为Z轴
+
+  # ===== 恢复行为 =====
+  shrink_horizon_backup: true         # 无解时缩短规划时域
+  shrink_horizon_min_duration: 3.0   # 最小时域（秒）
+  oscillation_recovery: true          # 启用振荡恢复
+  oscillation_v_eps: 0.1              # 速度振荡阈值
+  oscillation_omega_eps: 0.1          # 角速度振荡阈值
+  oscillation_recovery_min_duration: 3.0  # 振荡恢复最小时长
+  oscillation_filter_duration: 3.0   # 振荡过滤时长
+
+# ============================================================================
+# 🔧 关键修改总结 (基于URDF优化):
+#
+# 1. ⚠️ footprint_model: circular → polygon
+#    - 圆形半径0.17不准确，改用精确的矩形顶点
+#    - 避免机器人边角碰撞
+#
+# 2. ⚠️ min_turning_radius: 0.5 → 0.0
+#    - 四轮差速可以原地转弯！
+#
+# 3. ⚠️ wheelbase: 0.31 → 0.30
+#    - 根据URDF轮子位置±0.15计算
+#
+# 4. max_vel_x: 0.3 → 0.25
+#    - 降速提升安全性和控制精度
+#
+# 5. max_vel_theta: 0.8 → 0.6
+#    - 降低角速度，转弯更平滑
+#
+# 6. min_obstacle_dist: 0.25 → 0.30
+#    - 增大安全距离
+#
+# 7. weight_kinematics_forward_drive: 1 → 10
+#    - 更倾向前进，减少不必要的倒车
+#
+# 8. dt_ref: 0.5 → 0.3
+#    - 提高轨迹精度
+#
+# 9. obstacle_poses_affected: 15 → 20
+#    - 更好的避障预测
+#
+# 10. xy_goal_tolerance: 0.2 → 0.15
+#     - 更精确到达目标点
+# ============================================================================
+
+# ============================================================================
+# 📊 性能vs质量权衡:
+#
+# 如果CPU负载过高(>80%)，按顺序优化:
+# 1. enable_homotopy_class_planning: false  ← 已设置 ✓
+# 2. dt_ref: 0.3 → 0.4
+# 3. no_inner_iterations: 5 → 3
+# 4. no_outer_iterations: 4 → 3
+# 5. obstacle_poses_affected: 20 → 15
+# 6. feasibility_check_no_poses: 3 → 2
+#
+# 如果需要更高质量轨迹:
+# 1. dt_ref: 0.3 → 0.2
+# 2. no_inner_iterations: 5 → 8
+# 3. no_outer_iterations: 4 → 5
+# 4. enable_homotopy_class_planning: true
+# ============================================================================
+
+# ============================================================================
+# 🧪 调试技巧:
+#
+# 1. 可视化TEB轨迹:
+#    在RViz中添加:
+#    - /move_base/TebLocalPlannerROS/local_plan (Path)
+#    - /move_base/TebLocalPlannerROS/teb_poses (PoseArray)
+#    - /move_base/TebLocalPlannerROS/teb_markers (MarkerArray)
+#
+# 2. 查看机器人轮廓:
+#    设置 publish_feedback: true
+#    在RViz添加: /move_base/TebLocalPlannerROS/teb_feedback (FeedbackMsg)
+#
+# 3. 实时调参:
+#    rosparam set /move_base/TebLocalPlannerROS/max_vel_x 0.2
+#    (需要重新发送导航目标)
+#
+# 4. 查看当前参数:
+#    rosparam get /move_base/TebLocalPlannerROS
+#
+# 5. 性能监控:
+#    rostopic hz /move_base/TebLocalPlannerROS/local_plan
+#    (应该接近controller_frequency，即10Hz)
+# ============================================================================

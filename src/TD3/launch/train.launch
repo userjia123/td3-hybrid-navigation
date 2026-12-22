@@ -1,0 +1,69 @@
+<launch>
+    <!--=========================-->
+    <!--      训练专用Launch      -->
+    <!--  不启动 Cartographer     -->
+    <!--  不启动 move_base        -->
+    <!--  不启动 RViz             -->
+    <!--=========================-->
+
+    <rosparam param="/use_sim_time">true</rosparam>
+
+    <arg name="world_file"
+         default="$(find aws_robomaker_small_warehouse_world)/worlds/compact_training_warehouse.world"/>
+    <arg name="robot"    default="my_robot"/>
+    <arg name="robot_x"  value="0.0"/>
+    <arg name="robot_y"  value="0.0"/>
+    <arg name="robot_z"  value="0.0"/>
+    <arg name="robot_yaw" value="0"/>
+
+    <!--=========================-->
+    <!--      降低渲染质量        -->
+    <!--=========================-->
+    <env name="GAZEBO_RENDERING_ENGINE" value="ogre"/>
+    <env name="GAZEBO_MSAA"             value="2"/>
+    <env name="GAZEBO_MODEL_PATH"
+         value="$(find aws_robomaker_small_warehouse_world)/models:$(optenv GAZEBO_MODEL_PATH)"/>
+
+    <!--=========================-->
+    <!--      启动 Gazebo         -->
+    <!--=========================-->
+    <include file="$(find gazebo_ros)/launch/empty_world.launch">
+        <arg name="world_name" value="$(arg world_file)"/>
+        <arg name="verbose"    value="false"/>
+        <arg name="paused"     value="false"/>
+        <arg name="use_sim_time" value="true"/>
+        <!-- 训练时关闭 GUI 加快速度，需要可视化时改为 true -->
+        <arg name="gui"        value="false"/>
+        <arg name="debug"      value="false"/>
+    </include>
+
+    <!--=========================-->
+    <!--      机器人模型          -->
+    <!--=========================-->
+    <param name="robot_description"
+           command="$(find xacro)/xacro --inorder
+                    $(find my_robot_gazebo)/urdf/my_robot.urdf.xacro"/>
+
+    <node name="urdf_spawner" pkg="gazebo_ros" type="spawn_model"
+          respawn="false" output="screen"
+          args="-urdf
+                -x $(arg robot_x) -y $(arg robot_y)
+                -z $(arg robot_z) -Y $(arg robot_yaw)
+                -model $(arg robot)
+                -param robot_description"/>
+
+    <!--=========================-->
+    <!--      机器人状态          -->
+    <!--=========================-->
+    <node pkg="robot_state_publisher" type="robot_state_publisher"
+          name="robot_state_publisher" output="screen"/>
+    <node pkg="joint_state_publisher"  type="joint_state_publisher"
+          name="joint_state_publisher"  output="screen"/>
+
+    <!--=========================-->
+    <!--      DRL 训练服务        -->
+    <!--  训练时不需要，由         -->
+    <!--  lidar_env.py 直接控制   -->
+    <!--=========================-->
+
+</launch>

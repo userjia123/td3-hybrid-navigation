@@ -1,0 +1,31 @@
+# drl_navigator 参数配置文件（用于move_base插件）
+# 这些参数将加载到 move_base/drl_navigator 命名空间下
+
+# 障碍物检测参数
+obstacle_threshold: 200
+safe_cost_threshold: 100
+obstacle_check_distance: 40
+
+# 距离参数
+drl_activation_distance: 0.6
+goal_tolerance: 0.05
+pose_adjust_tolerance: 0.1
+
+# 速度控制参数
+max_linear_velocity: 0.4
+max_angular_velocity: 0.6
+linear_gain: 0.3
+angular_gain: 0.3
+
+# 状态机参数
+state_machine_frequency: 10.0
+
+# 服务参数
+drl_service_name: "DRLforSpeed"
+service_timeout: 5.0
+
+# 高级参数
+lookahead_distance: 0.5
+state_timeout: 30.0
+tf_timeout: 0.5
+log_level: 2

@@ -1,0 +1,37 @@
+<?xml version="1.0"?>
+<package format="2">
+  <name>nav_global_planner</name>
+  <version>0.1.0</version>
+  <description>Global planning, localization and simulation launch files for the hybrid TD3 navigation system.</description>
+  <maintainer email="userjia123@users.noreply.github.com">userjia123</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>catkin</buildtool_depend>
+  <exec_depend>aws_robomaker_small_warehouse_world</exec_depend>
+  <exec_depend>my_robot_gazebo</exec_depend>
+
+  <depend>costmap_2d</depend>
+  <depend>geometry_msgs</depend>
+  <depend>nav_core</depend>
+  <depend>nav_msgs</depend>
+  <depend>pluginlib</depend>
+  <depend>roscpp</depend>
+  <depend>tf</depend>
+
+  <exec_depend>drl_navigator</exec_depend>
+  <exec_depend>amcl</exec_depend>
+  <exec_depend>cartographer_ros</exec_depend>
+  <exec_depend>gazebo_ros</exec_depend>
+  <exec_depend>global_planner</exec_depend>
+  <exec_depend>joint_state_publisher</exec_depend>
+  <exec_depend>map_server</exec_depend>
+  <exec_depend>move_base</exec_depend>
+  <exec_depend>robot_state_publisher</exec_depend>
+  <exec_depend>rviz</exec_depend>
+  <exec_depend>teb_local_planner</exec_depend>
+  <exec_depend>xacro</exec_depend>
+
+  <export>
+    <nav_core plugin="${prefix}/plugin.xml" />
+  </export>
+</package>

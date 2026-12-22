@@ -1,0 +1,47 @@
+<?xml version="1.0"?>
+<!--
+  Compact TD3 training variant for robot_ws.
+  The package and warehouse concept come from:
+  https://github.com/aws-robotics/aws-robomaker-small-warehouse-world (ros1)
+  The compact layout and low-poly rack are project-specific additions.
+-->
+<sdf version="1.6">
+  <world name="default">
+    <gravity>0 0 -9.8</gravity>
+    <physics name="fast_training" type="ode">
+      <max_step_size>0.002</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+      <real_time_update_rate>500</real_time_update_rate>
+    </physics>
+
+    <scene>
+      <ambient>0.55 0.55 0.55 1</ambient>
+      <background>0.75 0.78 0.82 1</background>
+      <shadows>false</shadows>
+    </scene>
+
+    <include><uri>model://sun</uri></include>
+    <include><uri>model://ground_plane</uri></include>
+
+    <!-- 8.8 m x 8.8 m outer boundary. -->
+    <model name="warehouse_boundary">
+      <static>true</static>
+      <link name="walls">
+        <collision name="north_collision"><pose>0 4.4 0.6 0 0 0</pose><geometry><box><size>8.8 0.16 1.2</size></box></geometry></collision>
+        <visual name="north_visual"><pose>0 4.4 0.6 0 0 0</pose><geometry><box><size>8.8 0.16 1.2</size></box></geometry><material><ambient>0.55 0.55 0.58 1</ambient><diffuse>0.55 0.55 0.58 1</diffuse></material></visual>
+        <collision name="south_collision"><pose>0 -4.4 0.6 0 0 0</pose><geometry><box><size>8.8 0.16 1.2</size></box></geometry></collision>
+        <visual name="south_visual"><pose>0 -4.4 0.6 0 0 0</pose><geometry><box><size>8.8 0.16 1.2</size></box></geometry><material><ambient>0.55 0.55 0.58 1</ambient><diffuse>0.55 0.55 0.58 1</diffuse></material></visual>
+        <collision name="east_collision"><pose>4.4 0 0.6 0 0 0</pose><geometry><box><size>0.16 8.8 1.2</size></box></geometry></collision>
+        <visual name="east_visual"><pose>4.4 0 0.6 0 0 0</pose><geometry><box><size>0.16 8.8 1.2</size></box></geometry><material><ambient>0.55 0.55 0.58 1</ambient><diffuse>0.55 0.55 0.58 1</diffuse></material></visual>
+        <collision name="west_collision"><pose>-4.4 0 0.6 0 0 0</pose><geometry><box><size>0.16 8.8 1.2</size></box></geometry></collision>
+        <visual name="west_visual"><pose>-4.4 0 0.6 0 0 0</pose><geometry><box><size>0.16 8.8 1.2</size></box></geometry><material><ambient>0.55 0.55 0.58 1</ambient><diffuse>0.55 0.55 0.58 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- Four short racks form three vertical aisles and a central cross aisle. -->
+    <include><name>rack_south_west</name><uri>model://compact_training_rack</uri><pose>-1.4 -1.75 0 0 0 0</pose></include>
+    <include><name>rack_north_west</name><uri>model://compact_training_rack</uri><pose>-1.4 1.75 0 0 0 0</pose></include>
+    <include><name>rack_south_east</name><uri>model://compact_training_rack</uri><pose>1.4 -1.75 0 0 0 0</pose></include>
+    <include><name>rack_north_east</name><uri>model://compact_training_rack</uri><pose>1.4 1.75 0 0 0 0</pose></include>
+  </world>
+</sdf>

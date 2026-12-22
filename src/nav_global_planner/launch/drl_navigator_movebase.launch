@@ -1,0 +1,114 @@
+<launch>
+<!-- move_base + TEB baseline -->
+
+    <!--=========================-->
+    <!--      参数定义部分       -->
+    <!--=========================-->
+    <arg name="map" default="compact"/>
+    <arg name="use_cartographer" default="false"/>
+    <arg name="publish_odom_tf" default="$(eval not arg('use_cartographer'))"/>
+    <arg name="world" default="compact_training_warehouse"/>
+    <arg name="robot" default="my_robot" />
+    <arg name="robot_x" value="0.0" />
+    <arg name="robot_y" value="0.0" />
+    <arg name="robot_z" value="0.0" />
+    <arg name="robot_yaw" value="0" />
+
+    <rosparam param="/use_sim_time">true</rosparam>
+
+    <!--=========================-->
+    <!--      仿真环境相关        -->
+    <!--=========================-->
+    <!-- 设置gazebo环境变量  -->
+    <!-- 降低渲染质量： -->
+    <env name="GAZEBO_RENDERING_ENGINE" value="ogre"/>
+    <!-- 降低抗锯齿 -->
+    <env name="GAZEBO_MODEL_PATH" value="$(find aws_robomaker_small_warehouse_world)/models:$(optenv GAZEBO_MODEL_PATH)"/>
+    <env name="GAZEBO_MSAA" value="2"/>
+
+    <!-- 仿真环境相关 -->
+    <!-- 强化学习世界 -->
+    <include file="$(find gazebo_ros)/launch/empty_world.launch">
+        <!-- verbose: 启用详细模式 (用于调试) -->
+        <arg name="verbose" value="false"/>
+        <!-- paused: 启动时不暂停仿真 -->
+        <arg name="paused" value="false"/>
+        <!-- use_sim_time: 使用仿真时间 (对SLAM/导航很重要) -->
+        <arg name="use_sim_time" value="true"/>
+        <!-- gui: 启用GUI (如果不需要界面可设为false) -->
+        <arg name="gui" value="true"/>
+        <!-- debug: 启用调试模式 (通常设为false) -->
+        <arg name="debug" value="false"/>
+        <!-- 指定世界文件-->
+        <arg name="world_name" value="$(find aws_robomaker_small_warehouse_world)/worlds/$(arg world).world" />
+    </include>
+
+    <!-- 机器人模型 -->
+    <param name="robot_description" command="$(find xacro)/xacro --inorder $(find my_robot_gazebo)/urdf/my_robot.urdf.xacro publish_odom_tf:=$(arg publish_odom_tf)" />
+    <node name="urdf_spawner" pkg="gazebo_ros" type="spawn_model" respawn="false" output="screen"
+        args="-urdf -x $(arg robot_x) -y $(arg robot_y) -z $(arg robot_z) -Y $(arg robot_yaw) -model $(arg robot) -param robot_description" />
+
+    <!--=========================-->
+    <!--      机器人状态管理      -->
+    <!--=========================-->
+    <node pkg="robot_state_publisher" type="robot_state_publisher" name="robot_state_publisher" output="screen" />
+    <node pkg="joint_state_publisher" type="joint_state_publisher" name="joint_state_publisher" output="screen" />
+
+    <include file="$(find nav_global_planner)/launch/localization.launch">
+        <arg name="map" value="$(arg map)" />
+        <arg name="use_cartographer" value="$(arg use_cartographer)" />
+    </include>
+
+    <!--=========================-->
+    <!--      导航规划相关        -->
+    <!--=========================-->
+
+    <!-- 启动 DRL 服务（必须先于 move_base 启动） -->
+    <!-- <node pkg="drl_navigator" type="move_srv.py" name="drl_service" output="screen" respawn="true">
+        <env name="PYTHONPATH" value="$(env PYTHONPATH):$(find drl_navigator)/scripts" />
+    </node> -->
+
+    <!-- move_base 全局和局部规划 -->
+    <node pkg="move_base" type="move_base" name="move_base" output="screen">
+
+        <!-- 首先加载 move_base 核心参数 -->
+        <rosparam file="$(find nav_global_planner)/nav_lidar/move_base_params.yaml" command="load" />
+
+        <!-- 加载代价地图公共参数 -->
+        <rosparam file="$(find nav_global_planner)/nav_lidar/costmap_common_params.yaml" command="load" ns="global_costmap" />
+        <rosparam file="$(find nav_global_planner)/nav_lidar/costmap_common_params.yaml" command="load" ns="local_costmap" />
+
+        <!-- 加载全局和局部代价地图专用参数 -->
+        <rosparam file="$(find nav_global_planner)/nav_lidar/global_costmap_params.yaml" command="load" />
+        <rosparam file="$(find nav_global_planner)/nav_lidar/local_costmap_params.yaml" command="load" />
+
+        <!-- 设置全局规划器 -->
+        <rosparam file="$(find nav_global_planner)/nav_lidar/global_planner.yaml" command="load" />
+        <param name="base_global_planner" value="global_planner/GlobalPlanner" />
+
+        <!-- 设置局部规划器为 drl_navigator -->
+
+        <!-- 加载 drl_navigator 参数 -->
+        <!-- <rosparam file="$(find nav_global_planner)/nav_lidar/drl_navigator_movebase.yaml" command="load" ns="drl_navigator" /> -->
+
+        <!-- 设置 drl_navigator 作为局部规划器 -->
+        <!-- <param name="base_local_planner" value="drl_navigator/DrlNavigator" /> -->
+
+        <!-- 注释掉其他局部规划器配置 -->
+        <rosparam file="$(find nav_global_planner)/nav_lidar/teb_local_planner_params.yaml" command="load" />
+        <param name="base_local_planner" value="teb_local_planner/TebLocalPlannerROS" />
+    </node>
+
+
+
+    <!-- <include file="$(find rosbridge_server)/launch/rosbridge_server.launch" /> -->
+
+    <!--=========================-->
+    <!--      可视化相关          -->
+    <!--=========================-->
+    <!-- RVIZ_RENDERING_ENGINE: 使用OpenGL渲染引擎（比默认更高效） -->
+    <env name="RVIZ_RENDERING_ENGINE" value="opengl"/>
+    <node name="rviz" pkg="rviz" type="rviz" required="true"
+        args="-d $(find nav_global_planner)/rviz/rviz.rviz" />
+
+</launch>

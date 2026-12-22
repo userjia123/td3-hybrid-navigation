@@ -1,0 +1,7 @@
+<library path="lib/libdrl_navigator">
+ <class name="drl_navigator/DrlNavigator" type="drl_navigator::DrlNavigator" base_class_type="nav_core::BaseLocalPlanner">
+  <description>
+    TD3 local planner plugin for move_base.
+  </description>
+ </class>
+</library>

@@ -1,0 +1,26 @@
+# 任务执行器配置
+
+task_executor:
+  # 任务队列设置
+  max_queue_size: 10
+  default_timeout_sec: 300
+
+  # 巡检任务设置
+  patrol:
+    default_interval_sec: 2.0
+    max_rounds: 10
+    point_tolerance: 0.2  # 米
+
+  # 运输任务设置
+  transport:
+    default_stay_time: 5.0
+    load_unload_time: 10.0
+
+  # 车辆设置
+  vehicles:
+    ZPC20_1:
+      max_speed: 1.0
+      turning_radius: 0.5
+    ZPC20_2:
+      max_speed: 1.0
+      turning_radius: 0.5

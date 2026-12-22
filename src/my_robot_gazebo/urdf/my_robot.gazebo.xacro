@@ -1,0 +1,278 @@
+<?xml version="1.0"?>
+<robot name="mybot" xmlns:xacro="http://ros.org/wiki/xacro">
+
+  <!-- 基础材料定义 -->
+  <gazebo reference="base_link">
+    <material>Gazebo/Silver</material>
+  </gazebo>
+
+  <gazebo reference="base_footprint">
+    <material>Gazebo/Red</material>
+  </gazebo>
+
+  <!-- 轮子材料和物理属性 -->
+  <gazebo reference="a_wheel">
+    <material>Gazebo/Black</material>
+    <mu1>1.0</mu1>
+    <mu2>1.0</mu2>
+    <kp>1000000.0</kp>
+    <kd>100.0</kd>
+    <minDepth>0.001</minDepth>
+    <maxVel>1.0</maxVel>
+    <fdir1>1 0 0</fdir1>
+  </gazebo>
+
+  <gazebo reference="b_wheel">
+    <material>Gazebo/Black</material>
+    <mu1>1.0</mu1>
+    <mu2>1.0</mu2>
+    <kp>1000000.0</kp>
+    <kd>100.0</kd>
+    <minDepth>0.001</minDepth>
+    <maxVel>1.0</maxVel>
+    <fdir1>1 0 0</fdir1>
+  </gazebo>
+
+  <gazebo reference="c_wheel">
+    <material>Gazebo/Black</material>
+    <mu1>1.0</mu1>
+    <mu2>1.0</mu2>
+    <kp>1000000.0</kp>
+    <kd>100.0</kd>
+    <minDepth>0.001</minDepth>
+    <maxVel>1.0</maxVel>
+    <fdir1>1 0 0</fdir1>
+  </gazebo>
+
+  <gazebo reference="d_wheel">
+    <material>Gazebo/Black</material>
+    <mu1>1.0</mu1>
+    <mu2>1.0</mu2>
+    <kp>1000000.0</kp>
+    <kd>100.0</kd>
+    <minDepth>0.001</minDepth>
+    <maxVel>1.0</maxVel>
+    <fdir1>1 0 0</fdir1>
+  </gazebo>
+
+  <!-- 雷达支撑和雷达材料 -->
+  <gazebo reference="support_laser">
+    <material>Gazebo/White</material>
+  </gazebo>
+
+  <gazebo reference="laser">
+    <material>Gazebo/Purple</material>
+  </gazebo>
+
+  <!-- 电路板材料 -->
+  <gazebo reference="raspberryPi">
+    <material>Gazebo/Grey</material>
+  </gazebo>
+
+  <gazebo reference="stm32controller">
+    <material>Gazebo/Green</material>
+  </gazebo>
+
+  <gazebo reference="powerDriver">
+    <material>Gazebo/Green</material>
+  </gazebo>
+
+  <gazebo reference="imu_link">
+    <material>Gazebo/Black</material>
+  </gazebo>
+
+  <!-- ================================================================ -->
+  <!--  摄像头材料定义                                             -->
+  <!-- ================================================================ -->
+
+  <gazebo reference="camera_support">
+    <material>Gazebo/Black</material>
+  </gazebo>
+
+  <gazebo reference="camera_link">
+    <material>Gazebo/DarkGrey</material>
+  </gazebo>
+
+  <!-- ================================================================ -->
+  <!--  摄像头传感器插件                                            -->
+  <!--                                                                  -->
+  <!--  模拟 ESP32-S3-CAM / OV2640:                                     -->
+  <!--    分辨率: 640x480 (VGA)                                          -->
+  <!--    帧率:   15 fps  (与真实 ESP32-S3-CAM WiFi 带宽匹配)             -->
+  <!--    视场角: 水平 ~66° (OV2640 标准镜头 = 1.1519 rad)               -->
+  <!--                                                                  -->
+  <!--  发布话题:                                                         -->
+  <!--    /camera/image_raw       sensor_msgs/Image                     -->
+  <!--    /camera/camera_info     sensor_msgs/CameraInfo                -->
+  <!-- ================================================================ -->
+
+  <gazebo reference="camera_link">
+    <sensor type="camera" name="esp32_camera_sensor">
+      <update_rate>15.0</update_rate>
+      <!-- true=在Gazebo中显示相机视锥体，调试完成后改为false节省资源 -->
+      <visualize>false</visualize>
+
+      <camera name="esp32_cam">
+        <!-- OV2640 水平视场角 66° = 1.1519 rad -->
+        <horizontal_fov>1.1519</horizontal_fov>
+
+        <image>
+          <width>640</width>
+          <height>480</height>
+          <!-- R8G8B8 对应 ROS image_transport 的 bgr8 编码 -->
+          <format>R8G8B8</format>
+        </image>
+
+        <clip>
+          <!-- 近裁剪面 2cm，防止机器人自身link穿入画面 -->
+          <near>0.02</near>
+          <!-- 远裁剪面 20m，室内场景够用 -->
+          <far>20.0</far>
+        </clip>
+
+        <!-- 轻微高斯噪声，模拟真实摄像头图像质量 -->
+        <noise>
+          <type>gaussian</type>
+          <mean>0.0</mean>
+          <stddev>0.007</stddev>
+        </noise>
+      </camera>
+
+      <plugin name="camera_controller" filename="libgazebo_ros_camera.so">
+        <alwaysOn>true</alwaysOn>
+        <updateRate>15.0</updateRate>
+
+        <!-- 话题前缀 /camera，完整话题为 /camera/image_raw -->
+        <cameraName>camera</cameraName>
+        <imageTopicName>image_raw</imageTopicName>
+        <cameraInfoTopicName>camera_info</cameraInfoTopicName>
+
+        <!-- 使用光学坐标系，符合 ROS 相机约定 (Z前 X右 Y下) -->
+        <frameName>camera_optical_frame</frameName>
+
+        <!-- 仿真中畸变系数设为0；换真实硬件后填入标定值 -->
+        <distortionK1>0.0</distortionK1>
+        <distortionK2>0.0</distortionK2>
+        <distortionK3>0.0</distortionK3>
+        <distortionT1>0.0</distortionT1>
+        <distortionT2>0.0</distortionT2>
+      </plugin>
+    </sensor>
+  </gazebo>
+
+  <!-- ================================================================ -->
+  <!--  四轮差动驱动控制器插件                                      -->
+  <!-- ================================================================ -->
+  <gazebo>
+    <plugin name="skid_steer_drive_controller" filename="libgazebo_ros_skid_steer_drive.so">
+      <updateRate>50.0</updateRate>
+      <robotNamespace>/</robotNamespace>
+      <leftFrontJoint>b_wheel2base_link</leftFrontJoint>
+      <rightFrontJoint>c_wheel2base_link</rightFrontJoint>
+      <leftRearJoint>a_wheel2base_link</leftRearJoint>
+      <rightRearJoint>d_wheel2base_link</rightRearJoint>
+      <wheelSeparation>0.30</wheelSeparation>
+      <wheelDiameter>0.12</wheelDiameter>
+      <robotBaseFrame>base_footprint</robotBaseFrame>
+      <torque>20</torque>
+      <topicName>cmd_vel</topicName>
+      <broadcastTF>$(arg publish_odom_tf)</broadcastTF>
+      <odometryFrame>odom</odometryFrame>
+      <odometryTopic>odom</odometryTopic>
+      <commandTopic>cmd_vel</commandTopic>
+      <covariance_x>0.0001</covariance_x>
+      <covariance_y>0.0001</covariance_y>
+      <covariance_yaw>0.01</covariance_yaw>
+    </plugin>
+  </gazebo>
+
+  <!-- ================================================================ -->
+  <!--  激光雷达传感器插件                                          -->
+  <!-- ================================================================ -->
+  <gazebo reference="laser">
+    <sensor type="ray" name="head_hokuyo_sensor">
+      <pose>0 0 0 0 0 0</pose>
+      <visualize>false</visualize>
+      <update_rate>10</update_rate>
+      <ray>
+        <scan>
+          <horizontal>
+            <samples>450</samples>
+            <resolution>1</resolution>
+            <min_angle>-3.14159</min_angle>
+            <max_angle>3.14159</max_angle>
+          </horizontal>
+        </scan>
+        <range>
+          <min>0.150</min>
+          <max>100.00</max>
+          <resolution>0.015</resolution>
+        </range>
+        <noise>
+          <type>gaussian</type>
+          <mean>0.0</mean>
+          <stddev>0.01</stddev>
+        </noise>
+      </ray>
+      <plugin name="gazebo_ros_head_hokuyo_controller" filename="libgazebo_ros_laser.so">
+        <topicName>scan</topicName>
+        <frameName>laser</frameName>
+      </plugin>
+    </sensor>
+  </gazebo>
+
+  <!-- ================================================================ -->
+  <!--  IMU传感器插件                                               -->
+  <!-- ================================================================ -->
+  <gazebo reference="imu_link">
+    <gravity>true</gravity>
+    <sensor name="imu_sensor" type="imu">
+      <always_on>true</always_on>
+      <update_rate>50</update_rate>
+      <visualize>false</visualize>
+      <topic>__default_topic__</topic>
+      <plugin filename="libgazebo_ros_imu_sensor.so" name="imu_plugin">
+        <topicName>imu</topicName>
+        <bodyName>imu_link</bodyName>
+        <updateRateHZ>50.0</updateRateHZ>
+        <gaussianNoise>0.01</gaussianNoise>
+        <xyzOffset>0 0 0</xyzOffset>
+        <rpyOffset>0 0 0</rpyOffset>
+        <frameName>imu_link</frameName>
+        <accelDrift>0.1 0.1 0.1</accelDrift>
+        <accelGaussianNoise>0.35 0.35 0.3</accelGaussianNoise>
+        <rateDrift>0.1 0.1 0.1</rateDrift>
+        <rateGaussianNoise>0.05 0.05 0.05</rateGaussianNoise>
+        <headingDrift>0.1</headingDrift>
+        <headingGaussianNoise>0.05</headingGaussianNoise>
+      </plugin>
+      <pose>0 0 0 0 0 0</pose>
+    </sensor>
+  </gazebo>
+
+  <!-- ================================================================ -->
+  <!--  基础链接物理属性                                            -->
+  <!-- ================================================================ -->
+  <gazebo reference="base_link">
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <material>Gazebo/Silver</material>
+  </gazebo>
+
+  <!-- ================================================================ -->
+  <!--  P3D真实位置插件                                             -->
+  <!-- ================================================================ -->
+  <gazebo>
+    <plugin name="p3d_base_controller" filename="libgazebo_ros_p3d.so">
+      <alwaysOn>true</alwaysOn>
+      <updateRate>50.0</updateRate>
+      <bodyName>base_link</bodyName>
+      <topicName>ground_truth/state</topicName>
+      <gaussianNoise>0.01</gaussianNoise>
+      <frameName>world</frameName>
+      <xyzOffsets>0 0 0</xyzOffsets>
+      <rpyOffsets>0 0 0</rpyOffsets>
+    </plugin>
+  </gazebo>
+
+</robot>

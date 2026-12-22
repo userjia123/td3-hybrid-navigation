@@ -1,0 +1,17 @@
+name: ros_drl
+channels:
+  - conda-forge
+dependencies:
+  - python=3.8
+  - pip=23.3
+  - numpy=1.24.4
+  - pip:
+      - --extra-index-url=https://download.pytorch.org/whl/cpu
+      - torch==1.10.0+cpu
+      - tensorboard==2.13.0
+      - setuptools==59.5.0
+      - rospkg==1.6.0
+      - catkin-pkg==1.1.0
+      - empy==3.3.4
+      - netifaces==0.11.0
+      - PyYAML==6.0.3

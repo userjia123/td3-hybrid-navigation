@@ -1,0 +1,376 @@
+<?xml version="1.0"?>
+<robot name="mybot" xmlns:xacro="http://ros.org/wiki/xacro">
+
+  <!-- 内联材质定义 -->
+  <material name="black">
+    <color rgba="0.0 0.0 0.0 1.0"/>
+  </material>
+  <material name="white">
+    <color rgba="1.0 1.0 1.0 1.0"/>
+  </material>
+  <material name="argent">
+    <color rgba="0.902 0.909 0.980 1"/>
+  </material>
+  <material name="red">
+    <color rgba="1 0 0 1"/>
+  </material>
+  <material name="purple">
+    <color rgba="1 0 1 1"/>
+  </material>
+  <material name="gray">
+    <color rgba="0.5 0.5 0.5 1"/>
+  </material>
+  <material name="green">
+    <color rgba="0 0.5 0 1"/>
+  </material>
+
+  <!-- 相机属性 -->
+  <xacro:property name="r200_cam_rgb_px" value="0.005"/>
+  <xacro:property name="r200_cam_rgb_py" value="0.018"/>
+  <xacro:property name="r200_cam_rgb_pz" value="0.013"/>
+  <xacro:property name="r200_cam_depth_offset" value="0.01"/>
+
+  <!-- Base footprint -->
+  <link name="base_footprint">
+    <visual>
+      <geometry>
+        <sphere radius="0.01"/>
+      </geometry>
+      <material name="red"/>
+    </visual>
+  </link>
+
+  <!-- Base link -->
+  <link name="base_link">
+    <visual>
+      <geometry>
+        <box size="0.305 0.230 0.06"/>
+      </geometry>
+      <material name="argent"/>
+    </visual>
+    <collision>
+      <geometry>
+        <box size="0.305 0.230 0.06"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <mass value="2.0"/>
+      <inertia ixx="0.02" ixy="0.0" ixz="0.0" iyy="0.04" iyz="0.0" izz="0.05"/>
+    </inertial>
+  </link>
+
+  <joint name="baser_link2baser_footprint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 0.08"/>
+  </joint>
+
+  <!-- 左下轮 -->
+  <link name="a_wheel">
+    <visual>
+      <geometry>
+        <cylinder radius="0.06" length="0.035"/>
+      </geometry>
+      <material name="black"/>
+      <origin rpy="1.57 0 0"/>
+    </visual>
+    <collision>
+      <geometry>
+        <cylinder radius="0.06" length="0.035"/>
+      </geometry>
+      <origin rpy="1.57 0 0"/>
+    </collision>
+    <inertial>
+      <mass value="0.5"/>
+      <inertia ixx="0.001" ixy="0.0" ixz="0.0" iyy="0.001" iyz="0.0" izz="0.002"/>
+      <origin rpy="1.57 0 0"/>
+    </inertial>
+  </link>
+
+  <joint name="a_wheel2base_link" type="continuous">
+    <parent link="base_link"/>
+    <child link="a_wheel"/>
+    <origin xyz="-0.1 0.15 -0.02"/>
+    <axis xyz="0 1 0"/>
+  </joint>
+
+  <!-- 左上轮 -->
+  <link name="b_wheel">
+    <visual>
+      <geometry>
+        <cylinder radius="0.06" length="0.035"/>
+      </geometry>
+      <material name="black"/>
+      <origin rpy="1.57 0 0"/>
+    </visual>
+    <collision>
+      <geometry>
+        <cylinder radius="0.06" length="0.035"/>
+      </geometry>
+      <origin rpy="1.57 0 0"/>
+    </collision>
+    <inertial>
+      <mass value="0.5"/>
+      <inertia ixx="0.001" ixy="0.0" ixz="0.0" iyy="0.001" iyz="0.0" izz="0.002"/>
+      <origin rpy="1.57 0 0"/>
+    </inertial>
+  </link>
+
+  <joint name="b_wheel2base_link" type="continuous">
+    <parent link="base_link"/>
+    <child link="b_wheel"/>
+    <origin xyz="0.1 0.15 -0.02"/>
+    <axis xyz="0 1 0"/>
+  </joint>
+
+  <!-- 右上轮 -->
+  <link name="c_wheel">
+    <visual>
+      <geometry>
+        <cylinder radius="0.06" length="0.035"/>
+      </geometry>
+      <material name="black"/>
+      <origin rpy="1.57 0 0"/>
+    </visual>
+    <collision>
+      <geometry>
+        <cylinder radius="0.06" length="0.035"/>
+      </geometry>
+      <origin rpy="1.57 0 0"/>
+    </collision>
+    <inertial>
+      <mass value="0.5"/>
+      <inertia ixx="0.001" ixy="0.0" ixz="0.0" iyy="0.001" iyz="0.0" izz="0.002"/>
+      <origin rpy="1.57 0 0"/>
+    </inertial>
+  </link>
+
+  <joint name="c_wheel2base_link" type="continuous">
+    <parent link="base_link"/>
+    <child link="c_wheel"/>
+    <origin xyz="0.1 -0.15 -0.02"/>
+    <axis xyz="0 1 0"/>
+  </joint>
+
+  <!-- 右下轮 -->
+  <link name="d_wheel">
+    <visual>
+      <geometry>
+        <cylinder radius="0.06" length="0.035"/>
+      </geometry>
+      <material name="black"/>
+      <origin rpy="1.57 0 0"/>
+    </visual>
+    <collision>
+      <geometry>
+        <cylinder radius="0.06" length="0.035"/>
+      </geometry>
+      <origin rpy="1.57 0 0"/>
+    </collision>
+    <inertial>
+      <mass value="0.5"/>
+      <inertia ixx="0.001" ixy="0.0" ixz="0.0" iyy="0.001" iyz="0.0" izz="0.002"/>
+      <origin rpy="1.57 0 0"/>
+    </inertial>
+  </link>
+
+  <joint name="d_wheel2base_link" type="continuous">
+    <parent link="base_link"/>
+    <child link="d_wheel"/>
+    <origin xyz="-0.1 -0.15 -0.02"/>
+    <axis xyz="0 1 0"/>
+  </joint>
+
+  <!-- 雷达支撑连杆 -->
+  <link name="support_laser">
+    <visual>
+      <geometry>
+        <cylinder radius="0.01" length="0.04"/>
+      </geometry>
+      <material name="white"/>
+    </visual>
+    <collision>
+      <geometry>
+        <cylinder radius="0.01" length="0.04"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <mass value="0.1"/>
+      <inertia ixx="0.0001" ixy="0.0" ixz="0.0" iyy="0.0001" iyz="0.0" izz="0.0001"/>
+    </inertial>
+  </link>
+
+  <joint name="support_laser2base_link" type="fixed">
+    <parent link="base_link"/>
+    <child link="support_laser"/>
+    <origin xyz="-0.09 0 0.035"/>
+  </joint>
+
+  <!-- 雷达 -->
+  <link name="laser">
+    <visual>
+      <geometry>
+        <cylinder radius="0.04" length="0.04"/>
+      </geometry>
+      <material name="purple"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </visual>
+    <collision>
+      <geometry>
+        <cylinder radius="0.04" length="0.04"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <mass value="0.2"/>
+      <inertia ixx="0.001" ixy="0.0" ixz="0.0" iyy="0.001" iyz="0.0" izz="0.001"/>
+    </inertial>
+  </link>
+
+  <joint name="laser2support_laser" type="fixed">
+    <parent link="support_laser"/>
+    <child link="laser"/>
+    <origin xyz="0 0 0.0475" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+  </joint>
+
+  <!-- RK3588处理器 -->
+  <link name="raspberryPi">
+    <visual>
+      <geometry>
+        <box size="0.1 0.07 0.03"/>
+      </geometry>
+      <material name="gray"/>
+      <origin rpy="0 0 1.57"/>
+    </visual>
+    <collision>
+      <geometry>
+        <box size="0.1 0.07 0.03"/>
+      </geometry>
+      <origin rpy="0 0 1.57"/>
+    </collision>
+    <inertial>
+      <mass value="0.3"/>
+      <inertia ixx="0.001" ixy="0.0" ixz="0.0" iyy="0.001" iyz="0.0" izz="0.001"/>
+      <origin rpy="0 0 1.57"/>
+    </inertial>
+  </link>
+
+  <joint name="raspberryPi2base_link" type="fixed">
+    <parent link="base_link"/>
+    <child link="raspberryPi"/>
+    <origin xyz="0.09 0 0.025"/>
+  </joint>
+
+  <!-- STM32控制板 -->
+  <link name="stm32controller">
+    <visual>
+      <geometry>
+        <box size="0.08 0.06 0.007"/>
+      </geometry>
+      <material name="green"/>
+    </visual>
+    <collision>
+      <geometry>
+        <box size="0.08 0.06 0.007"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <mass value="0.1"/>
+      <inertia ixx="0.0001" ixy="0.0" ixz="0.0" iyy="0.0001" iyz="0.0" izz="0.0001"/>
+    </inertial>
+  </link>
+
+  <joint name="stm32controller2base_link" type="fixed">
+    <parent link="base_link"/>
+    <child link="stm32controller"/>
+    <origin xyz="-0.09 0 0.035"/>
+  </joint>
+
+  <!-- 驱动板 -->
+  <link name="powerDriver">
+    <visual>
+      <geometry>
+        <box size="0.08 0.06 0.007"/>
+      </geometry>
+      <material name="green"/>
+    </visual>
+    <collision>
+      <geometry>
+        <box size="0.08 0.06 0.007"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <mass value="0.1"/>
+      <inertia ixx="0.0001" ixy="0.0" ixz="0.0" iyy="0.0001" iyz="0.0" izz="0.0001"/>
+    </inertial>
+  </link>
+
+  <joint name="powerDriver2base_link" type="fixed">
+    <parent link="base_link"/>
+    <child link="powerDriver"/>
+    <origin xyz="0 -0.06 0.0135"/>
+  </joint>
+
+  <!-- IMU -->
+  <link name="imu_link">
+    <visual>
+      <geometry>
+        <box size="0.005 0.005 0.001"/>
+      </geometry>
+      <material name="black"/>
+    </visual>
+    <collision>
+      <geometry>
+        <box size="0.005 0.005 0.001"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <mass value="0.01"/>
+      <inertia ixx="0.00001" ixy="0.0" ixz="0.0" iyy="0.00001" iyz="0.0" izz="0.00001"/>
+    </inertial>
+  </link>
+
+  <joint name="imu_joint" type="fixed">
+    <parent link="stm32controller"/>
+    <child link="imu_link"/>
+    <origin xyz="0 -0.01 0.004"/>
+  </joint>
+
+  <!-- Gazebo配置（Unity会忽略这些） -->
+  <gazebo reference="base_link">
+    <material>Gazebo/Silver</material>
+  </gazebo>
+
+  <gazebo reference="base_footprint">
+    <material>Gazebo/Red</material>
+  </gazebo>
+
+  <gazebo reference="a_wheel">
+    <material>Gazebo/Black</material>
+    <mu1>1.0</mu1>
+    <mu2>1.0</mu2>
+  </gazebo>
+
+  <gazebo reference="b_wheel">
+    <material>Gazebo/Black</material>
+    <mu1>1.0</mu1>
+    <mu2>1.0</mu2>
+  </gazebo>
+
+  <gazebo reference="c_wheel">
+    <material>Gazebo/Black</material>
+    <mu1>1.0</mu1>
+    <mu2>1.0</mu2>
+  </gazebo>
+
+  <gazebo reference="d_wheel">
+    <material>Gazebo/Black</material>
+    <mu1>1.0</mu1>
+    <mu2>1.0</mu2>
+  </gazebo>
+
+  <gazebo reference="laser">
+    <material>Gazebo/Purple</material>
+  </gazebo>
+
+</robot>

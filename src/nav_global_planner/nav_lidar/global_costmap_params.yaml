@@ -1,0 +1,88 @@
+# ============================================================================
+#  全局代价地图参数配置
+# ============================================================================
+global_costmap:
+  # ===== 坐标系配置 =====
+  global_frame: map                   # 全局坐标系（由SLAM/建图节点发布）
+  robot_base_frame: base_footprint    # 机器人基座坐标系（与URDF一致）
+
+  # ===== 更新和发布频率 =====
+  update_frequency: 3.0               # 代价地图更新频率（Hz）
+                                      # 建议: 2.0-5.0，值越大CPU负载越高
+  publish_frequency: 1.0              # 地图发布到话题的频率（Hz）
+                                      # 建议: 0.5-2.0，用于可视化
+  transform_tolerance: 0.2            # TF变换容差（秒），与move_base一致
+
+  # ===== 地图模式 =====
+  static_map: true                    # 使用静态地图（必须启用！）
+  rolling_window: false               # 禁用滚动窗口（与static_map互斥）
+
+  # 注意：当static_map=true时，地图尺寸由/map话题决定
+  # 以下参数仅在static_map=false时生效：
+  # width: 50.0                       # 地图宽度（米）
+  # height: 50.0                      # 地图高度（米）
+  # resolution: 0.05                  # 地图分辨率（米/像素）
+
+  # ===== 插件配置 =====
+  plugins:
+    # 静态地图层：加载建图阶段生成的地图
+    - {name: static_layer,      type: "costmap_2d::StaticLayer"}
+
+    # 障碍物层：实时检测激光雷达扫描到的动态障碍物
+    - {name: obstacle_layer,    type: "costmap_2d::ObstacleLayer"}
+
+    # 膨胀层：对障碍物进行膨胀，创建安全缓冲区
+    - {name: inflation_layer,   type: "costmap_2d::InflationLayer"}
+
+  # ===== 静态地图层配置 =====
+  static_layer:
+    enabled: true                     # 启用静态地图层
+    map_topic: /map                   # 静态地图话题（由map_server或SLAM发布）
+    subscribe_to_updates: false       # 是否订阅地图更新
+                                      # false: 只在启动时加载一次
+                                      # true: 实时订阅地图变化（SLAM在线建图时使用）
+    track_unknown_space: true         # 是否追踪未知区域
+    use_maximum: false                # 合并代价时是否使用最大值
+    trinary_costmap: true             # 使用三值代价地图（0/未知/致命）
+                                      # true: 更适合导航，障碍物直接标记为致命
+                                      # false: 使用连续值，计算更精细但耗时
+
+  # ===== 障碍物层配置 =====
+  # 注意：详细配置在costmap_common_params.yaml中
+  # 这里可以覆盖全局特定的参数
+  obstacle_layer:
+    enabled: true
+    combination_method: 1             # 代价合并方法：0=覆盖, 1=最大值
+    track_unknown_space: false        # 全局地图不需要追踪未知空间
+
+  # ===== 膨胀层配置 =====
+  # 注意：详细配置在costmap_common_params.yaml中
+  inflation_layer:
+    enabled: true
+    inflate_unknown: false            # 是否膨胀未知区域（建议false）
+
+# ============================================================================
+# 参数调优建议：
+#
+# 1. 如果机器人导航时频繁卡住：
+#    - 检查static_map是否正确加载: rostopic echo /map -n 1
+#    - 增大update_frequency到5.0
+#    - 在RViz中查看/move_base/global_costmap/costmap
+#
+# 2. 如果CPU负载过高：
+#    - 降低update_frequency到2.0
+#    - 降低publish_frequency到0.5
+#
+# 3. 如果导航时不考虑静态地图障碍物：
+#    - 确认static_map: true
+#    - 确认static_layer的enabled: true
+#    - 检查map_topic是否正确: rostopic list | grep map
+#
+# 4. 在线SLAM建图同时导航：
+#    - 设置subscribe_to_updates: true
+#    - 这样全局代价地图会随建图实时更新
+#
+# 5. 与局部代价地图的区别：
+#    - 全局：用于全局路径规划，基于静态地图，更新慢
+#    - 局部：用于局部避障，基于传感器，更新快
+# ============================================================================

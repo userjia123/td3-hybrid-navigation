@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.png binary
+*.pgm binary
+*.psd binary
+*.STL binary
+*.pth binary
+*.npy binary
+events.out.tfevents.* binary

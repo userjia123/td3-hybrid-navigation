@@ -1,0 +1,135 @@
+# drl_navigator 参数配置文件
+# 用于深度强化学习导航器的参数设置
+
+drl_navigator:
+  # ====================================
+  # 障碍物检测参数
+  # ====================================
+
+  # OccupancyGrid 障碍物阈值 (0-100，-1 表示未知)
+  obstacle_threshold: 70
+
+  # 安全区域代价阈值
+  # 低于此值的区域被认为是安全的
+  safe_cost_threshold: 25
+
+  # 沿全局路径向前检查的物理距离(m)
+  obstacle_check_distance: 1.2
+
+  # 连续检测到障碍物多少周期后才切换到 DRL，抑制状态抖动
+  obstacle_enter_cycles: 3
+
+  # 障碍物之后必须连续安全的路径长度(m)
+  rejoin_clearance: 0.4
+
+  # 未知栅格按障碍物处理
+  unknown_is_obstacle: true
+
+  # ====================================
+  # 距离参数
+  # ====================================
+
+  # 触发DRL控制的距离(m)
+  # 距离临时目标点大于此值时调用DRL服务
+  drl_activation_distance: 0.3
+
+  # 目标点容差(m)
+  # 距离目标点多近时认为已到达
+  goal_tolerance: 0.05
+
+  # 姿态调整容差(rad)
+  # 最终姿态调整的角度容差
+  pose_adjust_tolerance: 0.1
+
+  # ====================================
+  # 速度控制参数
+  # ====================================
+
+  # 最大线速度(m/s)
+  max_linear_speed: 0.4
+
+  # 最大角速度(rad/s)
+  max_angular_speed: 0.6
+
+  # 线速度增益
+  # 控制线速度的响应强度
+  linear_gain: 0.3
+
+  # 角速度增益
+  # 控制角速度的响应强度
+  angular_gain: 0.3
+
+  # ====================================
+  # 状态机参数
+  # ====================================
+
+  # 状态机频率(Hz)
+  # NavigationController的状态机运行频率
+  state_machine_frequency: 10.0
+
+  # ====================================
+  # 服务参数
+  # ====================================
+
+  # DRL服务名称
+  drl_service: "DRLforSpeed"
+
+  # 服务调用超时(秒)
+  service_timeout: 5.0
+
+  # ====================================
+  # 高级参数（谨慎修改）
+  # ====================================
+
+  # 预瞄点选择距离(m)
+  # 选择距离机器人多远的路径点作为预瞄点
+  lookahead_distance: 0.5
+
+  # 状态超时时间(秒)
+  # 单个状态最大持续时间，防止卡死
+  state_timeout: 30.0
+
+  # TF转换超时(秒)
+  # TF坐标转换的最大等待时间
+  tf_timeout: 0.5
+
+  # 日志级别
+  # 0: ERROR, 1: WARN, 2: INFO, 3: DEBUG
+  log_level: 2
+
+# ====================================
+# move_base插件模式专用参数
+# ====================================
+move_base:
+  # 规划频率(Hz)
+  planner_frequency: 1.0
+
+  # 控制器频率(Hz)
+  controller_frequency: 5.0
+
+  # 恢复行为
+  # 是否启用恢复行为（原地旋转等）
+  recovery_behavior_enabled: true
+
+  # 保守重置距离(m)
+  # 当机器人被卡住时，重置目标点的距离
+  conservative_reset_dist: 3.0
+
+  # 清除代价地图
+  clearing_rotation_allowed: true
+
+# ====================================
+# 独立模式专用参数
+# ====================================
+standalone:
+  # 全局代价地图更新频率(Hz)
+  global_costmap_update_frequency: 1.0
+
+  # 全局规划器频率(Hz)
+  global_planner_frequency: 1.0
+
+  # 是否发布代价地图可视化
+  publish_costmap_visualization: true
+
+  # 代价地图可视化帧
+  costmap_visualization_frame: "map"

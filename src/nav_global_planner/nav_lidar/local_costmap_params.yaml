@@ -1,0 +1,126 @@
+# ============================================================================
+#  局部代价地图参数配置
+# ============================================================================
+local_costmap:
+  # ===== 坐标系配置 =====
+  global_frame: odom                  # 局部坐标系（使用里程计坐标系）
+                                      # 注意：必须使用odom而非map，因为需要平滑的短期定位
+  robot_base_frame: base_footprint    # 机器人基座坐标系（与URDF一致）
+
+  # ===== 更新和发布频率 =====
+  update_frequency: 15.0              # 代价地图更新频率（Hz）
+                                      # 建议: 5.0-20.0，局部地图需要高频更新以实时避障
+                                      # 8.0偏低，建议至少10.0
+  publish_frequency: 5.0              # 地图发布到话题的频率（Hz）
+                                      # 建议: 2.0-10.0，用于可视化和调试
+  transform_tolerance: 0.15            # TF变换容差（秒），与move_base一致
+
+  # ===== 地图模式 =====
+  static_map: false                   # 明确禁用静态地图（局部地图不需要）
+  rolling_window: true                # 启用滚动窗口（地图中心跟随机器人移动）
+
+  # ===== 地图尺寸 =====
+  width: 4.0                          # 地图宽度（米）
+                                      # 建议: 3.0-6.0，根据机器人最大速度调整
+                                      # 速度0.5m/s: 3.0-4.0m够用
+                                      # 速度1.0m/s: 5.0-6.0m更安全
+  height: 4.0                         # 地图高度（米），通常与width相同
+  resolution: 0.05                    # 分辨率（米/像素）
+                                      # 0.05是常用值，平衡精度和性能
+                                      # 更高精度用0.025，更快速度用0.1
+
+  # ===== 插件配置 =====
+  plugins:
+    # 障碍物层：实时检测激光雷达扫描到的动态障碍物
+    - {name: obstacle_layer,    type: "costmap_2d::ObstacleLayer"}
+
+    # 膨胀层：对障碍物进行膨胀，创建安全缓冲区
+    - {name: inflation_layer,   type: "costmap_2d::InflationLayer"}
+
+  # ===== 障碍物层配置 =====
+  # 注意：基础配置在costmap_common_params.yaml中
+  # 这里覆盖局部地图特定的参数
+  obstacle_layer:
+    enabled: true
+    combination_method: 1             # 代价合并方法：1=取最大值
+    track_unknown_space: true         # 追踪未知空间（局部地图需要）
+                                      # true: 未知区域标记为未知
+                                      # false: 未知区域视为自由空间
+
+    # 障碍物标记和清除参数
+    max_obstacle_height: 2.0          # 最大障碍物高度（米）
+    min_obstacle_height: 0.0          # 最小障碍物高度（米）
+
+    # 激光雷达观测源配置（覆盖通用参数）
+    scan:
+      sensor_frame: laser             # 传感器坐标系
+      data_type: LaserScan            # 数据类型
+      topic: /scan                    # 话题名称
+      marking: true                   # 标记障碍物
+      clearing: true                  # 清除障碍物
+      min_obstacle_height: 0.0
+      max_obstacle_height: 2.0
+      inf_is_valid: false             # 无限远点是否有效
+      obstacle_range: 3.0             # 障碍物检测范围（米）
+      raytrace_range: 3.0             # 清除范围（米）
+
+      # 局部地图特定：更激进的标记/清除策略
+      expected_update_rate: 0.0       # 期望的传感器更新率（Hz）
+                                      # 0.0表示不检查，推荐设置实际值如10.0
+      observation_persistence: 0.0    # 观测持续时间（秒）
+                                      # 0.0表示立即清除，适合动态环境
+
+  # ===== 膨胀层配置 =====
+  # 注意：基础配置在costmap_common_params.yaml中
+  # 局部地图可以使用不同的膨胀参数
+  inflation_layer:
+    enabled: true
+    inflate_unknown: false            # 不膨胀未知区域
+    inflation_radius: 0.35            # 膨胀半径（米）
+                                      # 可以与全局地图不同，局部可以更激进
+    cost_scaling_factor: 12.0         # 代价缩放因子
+                                      # 局部地图建议10.0-15.0，使避障更平滑
+
+# ============================================================================
+# 参数调优建议：
+#
+# 1. 地图尺寸选择：
+#    公式: width ≈ max_vel_x * (controller_patience + 2) * 1.5
+#    - 速度0.5m/s: 3.0-4.0m
+#    - 速度0.8m/s: 5.0-6.0m
+#    - 速度1.0m/s: 6.0-8.0m
+#    当前你的机器人速度应该<0.5m/s，所以4.0m合适
+#
+# 2. 更新频率调优：
+#    - 如果避障反应慢：提高update_frequency到15-20Hz
+#    - 如果CPU占用高：降低到5-8Hz
+#    - 如果运动平滑但偶尔卡顿：当前10Hz合适
+#
+# 3. 分辨率选择：
+#    - 0.025: 高精度，适合狭窄环境，CPU负载高
+#    - 0.05:  标准配置，性能和精度平衡 ✓ (推荐)
+#    - 0.1:   低精度，适合大空间高速运动
+#
+# 4. 如果机器人频繁撞到动态障碍物：
+#    - 提高update_frequency到15-20Hz
+#    - 增大地图尺寸到5.0m或6.0m
+#    - 减小observation_persistence让障碍物更快清除
+#
+# 5. 如果机器人过于保守（离障碍物太远）：
+#    - 减小inflation_radius到0.25-0.3
+#    - 增大cost_scaling_factor到15-20
+#
+# 6. 如果在RViz中看到地图抖动：
+#    - 增大transform_tolerance到0.3
+#    - 检查/odom发布频率是否足够(应>20Hz)
+#
+# 7. track_unknown_space说明：
+#    - true:  保守策略，未知区域视为潜在危险 ✓ (推荐)
+#    - false: 激进策略，未知区域视为可通行
+#
+# 8. 性能优化顺序（当CPU负载过高时）：
+#    a) 降低update_frequency: 10→8→5
+#    b) 降低publish_frequency: 5→2
+#    c) 增大resolution: 0.05→0.075→0.1
+#    d) 减小地图尺寸: 4→3→2
+# ============================================================================

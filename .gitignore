@@ -1,0 +1,44 @@
+# Catkin build products
+/build/
+/devel/
+/install/
+/log/
+/.catkin_tools/
+
+# Python/runtime products
+**/__pycache__/
+*.py[cod]
+*.log
+.pytest_cache/
+
+# Training outputs (keep directories with .gitkeep when needed)
+/src/TD3/results/*
+/src/TD3/runs/*
+/src/TD3/pytorch_models/*
+!/src/TD3/results/.gitkeep
+!/src/TD3/runs/.gitkeep
+!/src/TD3/pytorch_models/.gitkeep
+
+# Generated deployment model; package it separately after training
+/src/drl_navigator/scripts/models/*.pth
+
+# Local/editor and Codex backups
+/.codex_backup_*/
+/.vscode/
+/src/my_planner_backup/
+*.tar.gz
+
+# Keep generated files and local settings out of release commits
+/.catkin_workspace
+/src/CMakeLists.txt
+**/.vscode/
+.idea/
+.env
+.env.*
+*.pem
+*.key
+*.bag
+*.bag.active
+*.backup_*
+*.zip
+*~

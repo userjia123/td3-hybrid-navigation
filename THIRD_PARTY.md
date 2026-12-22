@@ -1,0 +1,9 @@
+# Credits and license scope
+
+The [MIT license](LICENSE) covers the original hybrid navigation code, training changes and documentation in this repository. Existing third-party terms and source notices remain in effect.
+
+- The TD3 workflow builds on [DRL-robot-navigation](https://github.com/reiniscimurs/DRL-robot-navigation). Its [MIT notice](https://github.com/reiniscimurs/DRL-robot-navigation/blob/main/LICENSE) is included in the root license. The [replay buffer](src/TD3/replay_buffer.py) retains its Patrick Emami attribution. Related work by Reinis Cimurs, Il Hong Suh and Jin Han Lee is available in [IEEE Robotics and Automation Letters](https://doi.org/10.1109/LRA.2021.3133591).
+- The bundled [AWS RoboMaker Small Warehouse World](src/aws_robomaker_small_warehouse_world) comes from the [ROS 1 branch](https://github.com/aws-robotics/aws-robomaker-small-warehouse-world/tree/ros1). It retains the upstream [license file](src/aws_robomaker_small_warehouse_world/LICENSE) and [package declaration](src/aws_robomaker_small_warehouse_world/package.xml). The compact world and rack are local additions. One DeskC collision mesh uses a relative texture path in this copy.
+- Cartographer configuration retains its original copyright and [Apache 2.0 license](LICENSES/Apache-2.0.txt). The launch files use [ROS Navigation](https://github.com/ros-planning/navigation/tree/noetic-devel) and [Gazebo ROS](https://github.com/ros-simulation/gazebo_ros_pkgs/tree/noetic-devel) as installed dependencies.
+- The optional [task messages](src/task_msgs/package.xml) and [executor](src/task_executor/package.xml) retain the BSD declarations of their package manifests.
+- [Historical training files](experiments/legacy/README.md) are archived separately from the source. The original run configuration and per-file checkpoint provenance are incomplete. No correspondence to a specific published experiment is asserted.
