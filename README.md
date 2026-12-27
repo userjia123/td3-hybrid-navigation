@@ -8,6 +8,8 @@
 
 A four-wheel mobile robot follows a global path in Gazebo. When an obstacle persists on that path, a TD3 policy uses a 2D laser scan to steer toward a point beyond the obstruction. Once the robot rejoins the path, the geometric controller takes over again.
 
+Training, TEB and hybrid navigation use the [four-wheel robot](src/my_robot_gazebo/urdf/my_robot.urdf.xacro). The original [Pioneer 3-DX](models/td3_pioneer3dx) has two drive wheels and a rear caster. It has its own Gazebo demo outside the default workspace.
+
 **Try the TEB baseline first.** It runs without learned weights. The hybrid mode requires an Actor trained with this workspace's 2D LiDAR encoder. The [archived checkpoints](experiments/legacy/README.md) belong to older experiments.
 
 ## How the controller switches

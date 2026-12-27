@@ -4,6 +4,8 @@
 
 [融合控制器](../src/drl_navigator/src/navigation_controller.cpp) · [训练环境](../src/TD3/lidar_env.py) · [历史训练数据](../experiments/legacy/README.md)
 
+下文的训练、TEB 和混合导航均使用[四轮小车](../src/my_robot_gazebo/urdf/my_robot.urdf.xacro)。要单独查看原版 TD3 的两驱动轮、后万向轮小车，请打开 [Pioneer 3-DX 独立演示](../models/td3_pioneer3dx)。两套模型无需切换配置。
+
 ## 第一次运行
 
 推荐使用 Ubuntu 20.04、ROS Noetic、Gazebo Classic 和 Python 3.8。先运行无需权重的 TEB 对照组。安装脚本会使用 sudo 安装系统依赖并创建或更新 Conda 环境 `ros_drl`。

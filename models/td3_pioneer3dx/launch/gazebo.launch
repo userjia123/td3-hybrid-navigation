@@ -1,0 +1,15 @@
+<launch>
+  <arg name="gui" default="true"/>
+  <arg name="velodyne_plugin" default="false"/>
+  <include file="$(find gazebo_ros)/launch/empty_world.launch">
+    <arg name="gui" value="$(arg gui)"/>
+  </include>
+
+  <group ns="p3dx">
+    <param name="robot_description"
+           command="$(find xacro)/xacro '$(find td3_pioneer3dx)/xacro/p3dx/pioneer3dx.xacro' velodyne_plugin:=$(arg velodyne_plugin)"/>
+    <node name="spawn" pkg="gazebo_ros" type="spawn_model" output="screen"
+          args="-urdf -model p3dx -robot_namespace /p3dx -param /p3dx/robot_description -z 0.01"/>
+    <node name="state_publisher" pkg="robot_state_publisher" type="robot_state_publisher"/>
+  </group>
+</launch>
