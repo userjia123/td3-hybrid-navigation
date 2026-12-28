@@ -11,6 +11,11 @@ free_port() {
 }
 export ROS_MASTER_URI="${ROS_MASTER_URI_OVERRIDE:-http://127.0.0.1:$(free_port)}"
 export GAZEBO_MASTER_URI="${GAZEBO_MASTER_URI_OVERRIDE:-http://127.0.0.1:$(free_port)}"
+# Only the automatically allocated training master belongs to this process.
+unset TD3_PRIVATE_MASTER
+if [[ -z "${ROS_MASTER_URI_OVERRIDE:-}" ]]; then
+  export TD3_PRIVATE_MASTER="$ROS_MASTER_URI"
+fi
 
 echo "Training ROS master: $ROS_MASTER_URI"
 echo "Training Gazebo master: $GAZEBO_MASTER_URI"

@@ -205,9 +205,11 @@ print(f"Using device: {device}")
 
 SEED              = 0
 EVAL_FREQ         = 5_000      # 每隔多少步评估一次
-MAX_EP            = 500        # 每个 episode 最大步数
-EVAL_EP           = 10         # 评估时的 episode 数
+MAX_EP            = int(os.getenv("TD3_MAX_EPISODE_STEPS", "500"))
+EVAL_EP           = int(os.getenv("TD3_EVAL_EPISODES", "10"))
 MAX_TIMESTEPS     = int(os.getenv("TD3_MAX_TIMESTEPS", "1000000"))
+if min(MAX_EP, EVAL_EP, MAX_TIMESTEPS) < 1:
+    raise ValueError("Episode length, evaluation count and training steps must be positive")
 EXPL_NOISE        = 1.0        # 初始探索噪声
 EXPL_DECAY_STEPS  = 200_000    # 噪声衰减步数（改小，加快收敛）
 EXPL_MIN          = 0.1        # 最小探索噪声

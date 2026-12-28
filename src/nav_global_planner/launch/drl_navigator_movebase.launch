@@ -6,6 +6,7 @@
     <!--=========================-->
     <arg name="map" default="compact"/>
     <arg name="use_cartographer" default="false"/>
+    <arg name="gui" default="$(optenv NAV_GUI true)"/>
     <arg name="publish_odom_tf" default="$(eval not arg('use_cartographer'))"/>
     <arg name="world" default="compact_training_warehouse"/>
     <arg name="robot" default="my_robot" />
@@ -36,7 +37,7 @@
         <!-- use_sim_time: 使用仿真时间 (对SLAM/导航很重要) -->
         <arg name="use_sim_time" value="true"/>
         <!-- gui: 启用GUI (如果不需要界面可设为false) -->
-        <arg name="gui" value="true"/>
+        <arg name="gui" value="$(arg gui)"/>
         <!-- debug: 启用调试模式 (通常设为false) -->
         <arg name="debug" value="false"/>
         <!-- 指定世界文件-->
@@ -108,7 +109,7 @@
     <!--=========================-->
     <!-- RVIZ_RENDERING_ENGINE: 使用OpenGL渲染引擎（比默认更高效） -->
     <env name="RVIZ_RENDERING_ENGINE" value="opengl"/>
-    <node name="rviz" pkg="rviz" type="rviz" required="true"
+    <node name="rviz" pkg="rviz" type="rviz" required="true" if="$(arg gui)"
         args="-d $(find nav_global_planner)/rviz/rviz.rviz" />
 
 </launch>

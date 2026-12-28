@@ -146,6 +146,16 @@ class GazeboEnv:
         process = getattr(self, "_roslaunch", None)
         if process is None or process.poll() is not None:
             return
+        # On the private training master, stop ROS callbacks before Gazebo
+        # unloads the drive and sensor plugins. Leave shared masters alone.
+        private_master = os.getenv("TD3_PRIVATE_MASTER")
+        if (private_master and private_master == os.getenv("ROS_MASTER_URI")
+                and hasattr(self, "laser_sub") and not rospy.is_shutdown()):
+            try:
+                subprocess.run(["rosnode", "kill", "/gazebo"], timeout=4, check=True)
+                time.sleep(0.7)
+            except (OSError, subprocess.SubprocessError) as exc:
+                rospy.logwarn("Falling back to roslaunch shutdown: %s", exc)
         try:
             # Let roslaunch stop its children in dependency order. Sending
             # SIGINT to the entire group at once can make Gazebo Classic abort

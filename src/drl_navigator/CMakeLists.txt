@@ -1,8 +1,10 @@
 cmake_minimum_required(VERSION 3.0.2)
 project(drl_navigator)
 
-## Compile as C++11, supported in ROS Kinetic and newer
-add_compile_options(-std=c++11 -Wall -Wextra)
+# Newer log4cxx headers in ROS Noetic builds use std::shared_mutex.
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+add_compile_options(-Wall -Wextra)
 
 ## Find catkin macros and libraries
 ## if COMPONENTS list like find_package(catkin REQUIRED COMPONENTS xyz)

@@ -53,7 +53,7 @@ if [[ -n "$CONDA_SH" && -f "$CONDA_SH" ]]; then
   source "$CONDA_SH"
   conda activate "$ROBOT_CONDA_ENV"
 else
-  echo "Conda was not found; ROS C++ tools are available, but TD3 Python tools are not." >&2
+  echo "No Conda setup found. Using the current Python environment." >&2
 fi
 
 export ROBOT_WS_ROOT ROS_DISTRO_TARGET ROBOT_CONDA_ENV

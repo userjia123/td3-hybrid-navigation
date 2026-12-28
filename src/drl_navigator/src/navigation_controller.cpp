@@ -75,7 +75,9 @@ NavigationController::NavigationController()
   goal_sub_ = nh_.subscribe(goal_topic, 1,
                             &NavigationController::goalCallback, this);
   velocity_pub_ = nh_.advertise<geometry_msgs::Twist>(velocity_topic, 1);
-  client_ = nh_.serviceClient<drl_navigator::srvmsgs>(drl_service, true);
+  // The Python Actor may finish loading after this node starts. Resolve its
+  // connection on each request so a late start or restart can recover.
+  client_ = nh_.serviceClient<drl_navigator::srvmsgs>(drl_service, false);
   state_machine_timer_ = nh_.createTimer(
       ros::Duration(1.0 / state_machine_frequency),
       &NavigationController::stateMachineLoop, this);
