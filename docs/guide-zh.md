@@ -1,4 +1,6 @@
-# TD3 混合导航与训练指南
+# TD3 引导 TEB 与混合导航训练指南
+
+当前分支新增 `td3-teb` 模式。TD3 根据激光与路径信息提出让行或绕行、横向偏移、回轨距离。规则层检查候选点并限制切换，TEB 负责生成速度指令。原版 `drl` 仍然直接输出速度，两个模式的网络结构和模型文件不同。
 
 小车在 Gazebo 仓库里按全局路径行驶。当前方通道被挡住时，控制器沿原路径寻找障碍物后方的回归点，让 TD3 根据二维激光和里程计给出局部速度。靠近回归点后，小车恢复路径跟踪，抵达终点后原地调整朝向。
 
@@ -11,10 +13,8 @@
 推荐使用 Ubuntu 20.04、ROS Noetic、Gazebo Classic 和 Python 3.8。先运行无需权重的 TEB 对照组。安装脚本会使用 sudo 安装系统依赖并创建或更新 Conda 环境 `ros_drl`。
 
 ```bash
-git clone https://github.com/userjia123/td3-hybrid-navigation.git
+git clone --branch feature/td3-guided-teb https://github.com/userjia123/td3-hybrid-navigation.git
 cd td3-hybrid-navigation
-# 复现规则引导实验时切换到实验分支
-git switch feature/rule-guided-teb
 CARTOGRAPHER_MODE=none ./scripts/bootstrap_ubuntu20_noetic.sh
 source scripts/setup_env.sh
 ./scripts/smoke_test.sh
@@ -62,6 +62,30 @@ python3 scripts/dynamic_crossing.py teb /tmp/teb-01
 - `teb` 由 move_base 周期性重规划，TEB 优化带时间信息的局部轨迹。本配置使用激光代价地图，没有额外向 TEB 输入圆柱速度。
 
 状态 2 切回 1 代表控制权交还。单独检查 `trace.csv`，当世界坐标 x ≥ 2.85 m 且定位点到首次路径折线的距离 ≤ 0.10 m 时，记为通过后回轨。是否到达则按各组原有位置、朝向容差判断。接触传感器仅监测圆柱。
+
+## TD3 引导 TEB 的训练与续训
+
+先按上文完成编译。在本机短训两轮，验证 Gazebo 采样、网络更新和续训。两条训练命令分两次启动，第二条从第一轮保存的位置继续。
+
+```bash
+source scripts/setup_env.sh
+./scripts/train_td3_teb.sh --run-dir guide_runs/smoke --episodes 1 --batch-size 8 --warmup 8 --device cpu --eval-every 0 --keep-trials
+./scripts/train_td3_teb.sh --run-dir guide_runs/smoke --resume --episodes 2 --device cpu --eval-every 0 --keep-trials
+./scripts/train_td3_teb.sh --eval-only guide_runs/smoke/actor.npz --run-dir guide_runs/eval --keep-trials
+```
+
+云端需具备完整 ROS Noetic、Gazebo Classic 和 TEB 环境。训练默认无界面，使用新目录开始正式训练，避免沿用短训的小批量参数。把输出放在持久化磁盘，按服务器实际挂载位置修改路径。
+
+```bash
+RUN="$HOME/td3-runs/aisle-v1"
+./scripts/train_td3_teb.sh --run-dir "$RUN" --episodes 500 --device auto --eval-every 25
+# 中断后继续到第 500 轮
+./scripts/train_td3_teb.sh --run-dir "$RUN" --resume --episodes 500 --device auto --eval-every 25
+```
+
+默认环境安装 CPU 版 PyTorch。只有 PyTorch 能识别 CUDA 时，`--device auto` 才会用 GPU 更新网络。保留整个训练目录可恢复进度。部署只需下载 `best.npz` 或 `actor.npz`，使用 `./scripts/run_navigation.sh td3-teb amcl /path/to/best.npz` 启动。查看 `guide_actions.json` 中的动作、保护拦截和规则回退，分别核对 `via_points.json`、`teb_cmd.json` 和 `commands.json`。完整接口和指标见[训练说明](td3-teb.md)。
+
+本地三轮短训后的[验证记录](../experiments/td3-teb/smoke.csv)中，三次占道绕行都由额外等待上限触发，TD3 提供了引导点。训练时应分别观察 `policy_starts`（模型主动发起）、`wait_limit_starts`（等待上限触发）、`motion_blocks`（移动保护拦截）。可用 `bash scripts/benchmark_rule_teb.sh /tmp/four-planners /path/to/best.npz` 运行含 TD3 引导的四组对照。
 
 ## 规则引导 TEB
 

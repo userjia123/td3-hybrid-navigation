@@ -1,8 +1,8 @@
-# TD3 Hybrid Navigation
+# TD3-Guided TEB Navigation
 
-**How can a robot detour around a new obstacle without losing the route it was following?** This ROS Noetic workspace uses the global path twice. It guides normal driving and supplies a temporary goal beyond a blockage. A TD3 policy steers toward that goal using 2D LiDAR and odometry. The geometric tracker resumes from the selected path index once the robot gets close enough.
+**Should the robot wait for a crossing obstacle or steer around it?** On this branch TD3 proposes a wait or bypass, a signed lateral offset and a return distance. TEB optimizes the local trajectory and computes velocity commands. The supervisor checks the scan, gates those commands and measures the return to the original global route. The older direct-velocity TD3 controller remains available separately.
 
-[Controller](src/drl_navigator/src/navigation_controller.cpp) · [TD3 training](src/TD3/train_td3.py) · [Run in Gazebo](#run-in-gazebo) · [Historical data](experiments/legacy/README.md) · [Chinese guide](docs/guide-zh.md)
+[Train the guide](docs/td3-teb.md) · [Guide policy](src/nav_global_planner/src/teb_guidance/learned.py) · [Run in Gazebo](#run-in-gazebo) · [Historical data](experiments/legacy/README.md) · [Chinese guide](docs/guide-zh.md)
 
 **Rule-guided TEB** adds a separate, training-free navigation mode. It waits for a moving obstacle, guides TEB around a persistent blockage and returns to the original route. See the [19-trial Gazebo comparison](experiments/rule-teb/README.md) for results and reproduction steps.
 
@@ -10,7 +10,41 @@
 ![Gazebo Classic](https://img.shields.io/badge/Gazebo-Classic-e87524)
 [![License MIT](https://img.shields.io/badge/license-MIT-237c55)](LICENSE)
 
-## How the two controllers work together
+## How TD3 guides TEB
+
+```mermaid
+flowchart TD
+    P[Freeze the first global path] --> F[Follow with TEB]
+    F -->|Blocked| Y[Stop and track LiDAR clusters]
+    Y -->|Corridor clear for 0.4 s| F
+    Y -->|Motion estimate ready| A[TD3 proposes timing, offset and return distance]
+    A -->|Still moving or waiting| Y
+    A -->|Stable obstruction| C[Check the proposed detour against LiDAR]
+    C -->|No feasible side| Y
+    C -->|Feasible points in odom| B[TEB optimizes a bypass]
+    B -->|Past obstruction| R[Guide back to the first plan]
+    R -->|Aligned for 0.5 s| F
+```
+
+The [supervisor](src/nav_global_planner/scripts/rule_teb.py) evaluates the guide about every 0.4 s during a conflict. It can reject an unsafe proposal, use a checked rule-based alternative or hold position. During a bypass the selected side stays fixed while TD3 refines the anchors. The ROS node uses a NumPy export. Only training needs PyTorch.
+
+After [building the workspace](#build-a-fresh-checkout), try two short CPU episodes and load the resulting model into a separate headless Gazebo trial.
+
+```bash
+source scripts/setup_env.sh
+./scripts/train_td3_teb.sh --run-dir guide_runs/smoke --device cpu \
+  --episodes 2 --warmup 8 --batch-size 8 --eval-every 0 --keep-trials
+python3 scripts/dynamic_crossing.py td3-teb /tmp/td3-teb-stop \
+  --long --scenario stop --timeout 45 --guide-model guide_runs/smoke/actor.npz
+```
+
+This is an integration check. Two episodes cannot establish policy quality. For a longer run, use a fresh directory and the [training, checkpoint and evaluation guide](docs/td3-teb.md). The guide model has 32 inputs and 3 outputs. The older 24-input velocity Actor is incompatible.
+
+### Local verification
+
+A three-episode CPU run collected 66 decisions across two restarts and completed 66 twin-critic updates and 33 actor updates. The [evaluation and reload log](experiments/td3-teb/smoke.csv) covers four zero-noise Gazebo runs with the same exported actor. All four reached the goal with no recorded cylinder contact. In the three blocked-aisle runs the **1.6 s waiting limit triggered each bypass**. TD3 supplied the guide geometry and TEB computed the velocities. The short run verifies the pipeline, including intervention reporting. Learning when to initiate a detour remains a training objective.
+
+## Original TD3 velocity controller
 
 Imagine a box appears in an aisle after the global planner has generated a route. The path tracker can still see the intended route beyond the box. The controller searches that part of the path for a low-cost point and gives TD3 a concrete local objective. The policy decides how to steer around the box. The global path determines where the detour should end.
 
@@ -69,7 +103,7 @@ The controller sends the rejoin point to [`DRLforSpeed`](src/drl_navigator/scrip
 
 The Actor has layers of size **24 → 800 → 600 → 2**. ReLU activates the hidden layers. The two `tanh` outputs $(a_v,a_\omega)$ become forward speed $v=0.20(a_v+1)$ m/s and yaw rate $\omega=0.60a_\omega$ rad/s. Only the Actor is needed during navigation.
 
-## How TD3 learns the detour
+## How the original velocity policy learns the detour
 
 Training samples a start and a goal near nine aisle points in the [compact warehouse](src/aws_robomaker_small_warehouse_world/worlds/compact_training_warehouse.world). During deployment the controller substitutes a rejoin point for the training goal. This shared goal representation connects navigation to training.
 
@@ -104,10 +138,8 @@ The default [four-wheel robot](src/my_robot_gazebo/urdf/my_robot.urdf.xacro) is 
 The [bootstrap script](scripts/bootstrap_ubuntu20_noetic.sh) targets Ubuntu 20.04 x86-64, ROS Noetic, Gazebo Classic and Python 3.8. It uses sudo to install packages, configures rosdep, creates or updates the `ros_drl` Conda environment and builds with catkin.
 
 ```bash
-git clone https://github.com/userjia123/td3-hybrid-navigation.git
+git clone --branch feature/td3-guided-teb https://github.com/userjia123/td3-hybrid-navigation.git
 cd td3-hybrid-navigation
-# For the rule-guided TEB experiments on this branch
-git switch feature/rule-guided-teb
 CARTOGRAPHER_MODE=none ./scripts/bootstrap_ubuntu20_noetic.sh
 source scripts/setup_env.sh
 ./scripts/smoke_test.sh
@@ -115,7 +147,7 @@ source scripts/setup_env.sh
 
 With dependencies already installed, replace the bootstrap command with `./scripts/build_workspace.sh -j3`. The smoke test checks Python imports, shell syntax and ROS launch descriptions. It does not drive the robot.
 
-### Train and load an Actor
+### Train and load the original velocity Actor
 
 Use a fresh checkout for this short pipeline test. It writes to the same deployment path as a full run and **can replace an existing Actor**.
 
@@ -138,6 +170,7 @@ The robot starts near the center of an 8.8 m square warehouse. In RViz, check th
 | Hybrid with a trained Actor | `./scripts/run_navigation.sh drl amcl` |
 | TEB baseline with `teb_local_planner` installed | `./scripts/run_navigation.sh teb amcl` |
 | Rule-guided TEB with no Actor | `./scripts/run_navigation.sh rule amcl` |
+| TD3-guided TEB with a guide export | `./scripts/run_navigation.sh td3-teb amcl guide_runs/smoke/actor.npz` |
 | Headless hybrid session | `NAV_GUI=false ./scripts/run_navigation.sh drl amcl` |
 
 Close each session before switching modes. For online mapping, install `cartographer_ros` and substitute `cartographer` for `amcl`. The [ROS 2 notes](ros2_migration/ROS2_MIGRATION.md) describe a future port.

@@ -1,0 +1,5 @@
+stage,scenario,mirrored,speed_m_s,outcome,duration_s,cylinder_contact,guide_calls,policy_starts,wait_limit_starts,motion_blocks,accepted_guides,kept_previous,rule_geometry_fallbacks,nonempty_via_messages,remaining_m,world_remaining_m,held_m,actor_sha256
+evaluation,stop,False,0.14,goal,26.212,0,31,0,1,0,16,3,0,118,2.3164,2.279,2.317,4726be88cf68e58839ac356ed9423a1653e88d5b6bfa1955b262d076bbdb265c
+evaluation,stop,True,0.14,goal,25.738,0,31,0,1,0,11,7,0,104,2.3811,2.3659,2.3825,4726be88cf68e58839ac356ed9423a1653e88d5b6bfa1955b262d076bbdb265c
+evaluation,cross,False,0.18,goal,22.358,0,12,0,0,0,0,0,0,0,3.0307,2.9935,3.0316,4726be88cf68e58839ac356ed9423a1653e88d5b6bfa1955b262d076bbdb265c
+reload,stop,False,0.18,goal,23.344,0,25,0,1,0,9,6,0,99,2.2766,2.242,2.284,4726be88cf68e58839ac356ed9423a1653e88d5b6bfa1955b262d076bbdb265c
