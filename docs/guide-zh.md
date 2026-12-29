@@ -13,6 +13,8 @@
 ```bash
 git clone https://github.com/userjia123/td3-hybrid-navigation.git
 cd td3-hybrid-navigation
+# 复现规则引导实验时切换到实验分支
+git switch feature/rule-guided-teb
 CARTOGRAPHER_MODE=none ./scripts/bootstrap_ubuntu20_noetic.sh
 source scripts/setup_env.sh
 ./scripts/smoke_test.sh
@@ -38,7 +40,41 @@ source scripts/setup_env.sh
 
 例如，直行通道里临时出现一个箱子，控制器会检查箱子后面的路径能否作为回归目标。找到目标后，TD3 决定如何绕行。机器人回到原路径附近后，几何控制器继续负责剩余路段。
 
-**仿真边界**　当前实现沿路径索引推进前视点，急弯时需要检查前视点是否超前。找不到回归点时可能继续跟踪。激光最小距离小于 0.25 m 时，服务可返回碰撞标志，控制器会发送 −0.05 m/s 的后退速度，尚未单独检查后方净空。请在仿真中验证这些情况。
+路径进度与转向前视点分开计算。刚收到路径时先定位最近点，之后只在前方一小段路径中根据车体位姿更新进度。障碍检测从这个位置开始。0.50 m 前视点只用于转向计算。如果每个控制周期都把前视点当成新的进度，检测窗口会比小车移动得快，漏掉后来横穿的障碍。
+
+**仿真边界**　默认模式找不到回归点时可能继续跟踪。激光最小距离小于 0.25 m 时，服务可返回碰撞标志，控制器会发送 −0.05 m/s 的后退速度，尚未单独检查后方净空。请在仿真中验证这些情况。
+
+## 动态横穿实验
+
+重新编译工作空间后运行以下命令。每轮使用新的输出目录，增加 `--gui` 可以打开 Gazebo 和 RViz。前两组需要已有的二维激光权重。
+
+```bash
+source scripts/setup_env.sh
+python3 scripts/dynamic_crossing.py drl /tmp/hybrid-01
+python3 scripts/dynamic_crossing.py guarded /tmp/guarded-01
+python3 scripts/dynamic_crossing.py teb /tmp/teb-01
+```
+
+小车从原点开往 (3.60, 0) m。首次规划后，半径 0.18 m 的圆柱在 x = 2.45 m 处，以 0.14 m/s 从 y = −0.90 m 横穿到 +0.90 m。脚本只移动圆柱，小车依靠 Gazebo 传感器和导航节点闭环控制。
+
+- `drl` 采用原来的回归条件。核对 `summary.json` 的 `1 → 2`、`actions.json` 的网络输出和 `commands.json` 的实际速度指令。碰撞风险触发的后退由规则给出，不计入网络输出。
+- `guarded` 是单独的保护实验，默认关闭。若回归点相对方位角绝对值超过 1 rad，小车停车进入状态 5。连续两张新的代价地图都显示前方原路径无阻挡，且到前视点的连线代价合格，才恢复几何跟踪。持续阻塞可能一直等待。该模式下确认阻挡却找不到安全回归点时也停车。
+- `teb` 由 move_base 周期性重规划，TEB 优化带时间信息的局部轨迹。本配置使用激光代价地图，没有额外向 TEB 输入圆柱速度。
+
+状态 2 切回 1 代表控制权交还。单独检查 `trace.csv`，当世界坐标 x ≥ 2.85 m 且定位点到首次路径折线的距离 ≤ 0.10 m 时，记为通过后回轨。是否到达则按各组原有位置、朝向容差判断。接触传感器仅监测圆柱。
+
+## 规则引导 TEB
+
+编译并加载工作空间后，用 `./scripts/run_navigation.sh rule amcl` 启动，无需 TD3 权重。该模式保存首条全局路径，利用连续激光扫描估计障碍物的横向速度。横穿时先停车让行，持续占道时检查左右空间，给 TEB 发送绕行和回归引导点。TEB 计算速度，规则节点决定转发或停车。
+
+以下两条命令分别测试持续横穿和中途停住。每次使用新的结果目录。
+
+```bash
+python3 scripts/dynamic_crossing.py rule /tmp/rule-cross-01 --long --timeout 45 --scenario cross
+python3 scripts/dynamic_crossing.py rule /tmp/rule-stop-01 --long --timeout 45 --scenario stop
+```
+
+运行 `bash scripts/benchmark_rule_teb.sh /tmp/teb-comparison` 可完成三种控制方式的 18 轮对照和 1 轮空闲测试。长通道实验从 x = −2.45 m 出发，圆柱在 x = 0 处横穿。越障 0.40 m 后，横向偏差不超过 0.10 m、航向偏差不超过 15° 并持续 0.50 秒，才确认稳定回轨。确认时距终点至少 1 m 且随后连续跟踪至少 1 m，才计为提前回轨。参见[实测说明](../experiments/rule-teb/README.md)和[逐轮记录](../experiments/rule-teb/comparison.csv)。
 
 ## TD3 的输入和输出
 
@@ -60,7 +96,7 @@ source scripts/setup_env.sh
 ./scripts/run_navigation.sh drl amcl
 ```
 
-可用 `tensorboard --logdir src/TD3/runs` 查看本次训练。仓库提供的[历史 CSV](../experiments/legacy/scalars.csv)来自不同训练阶段，旧 Velodyne 权重无法直接替代本版二维激光 Actor。当前没有成对的 TEB 和 TD3 导航测试结果。
+可用 `tensorboard --logdir src/TD3/runs` 查看本次训练。仓库提供的[历史 CSV](../experiments/legacy/scalars.csv)来自不同训练阶段，旧 Velodyne 权重无法直接替代本版二维激光 Actor。短训权重仅适合验证流程。
 
 复现实验时，固定地图、定位方式、机器人起点、目标位姿和障碍物出现时刻。每次记录权重标识、是否到达、碰撞次数、耗时、路径长度、最小净空以及终点位置和角度误差。将 AMCL 与 Cartographer 的结果分组统计。
 
