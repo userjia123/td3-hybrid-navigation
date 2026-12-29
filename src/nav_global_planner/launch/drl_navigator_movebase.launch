@@ -10,7 +10,9 @@
     <arg name="publish_odom_tf" default="$(eval not arg('use_cartographer'))"/>
     <arg name="world" default="compact_training_warehouse"/>
     <arg name="robot" default="my_robot" />
-    <arg name="robot_x" value="0.0" />
+    <arg name="robot_x" default="0.0" />
+    <arg name="rule_guidance" default="false" />
+    <arg name="clearance_only" default="false" />
     <arg name="robot_y" value="0.0" />
     <arg name="robot_z" value="0.0" />
     <arg name="robot_yaw" value="0" />
@@ -57,6 +59,7 @@
 
     <include file="$(find nav_global_planner)/launch/localization.launch">
         <arg name="map" value="$(arg map)" />
+        <arg name="initial_pose_x" value="$(arg robot_x)" />
         <arg name="use_cartographer" value="$(arg use_cartographer)" />
     </include>
 
@@ -71,6 +74,7 @@
 
     <!-- move_base 全局和局部规划 -->
     <node pkg="move_base" type="move_base" name="move_base" output="screen">
+        <remap if="$(arg rule_guidance)" from="cmd_vel" to="/rule_teb/teb_cmd" />
 
         <!-- 首先加载 move_base 核心参数 -->
         <rosparam file="$(find nav_global_planner)/nav_lidar/move_base_params.yaml" command="load" />
@@ -98,7 +102,14 @@
         <!-- 注释掉其他局部规划器配置 -->
         <rosparam file="$(find nav_global_planner)/nav_lidar/teb_local_planner_params.yaml" command="load" />
         <param name="base_local_planner" value="teb_local_planner/TebLocalPlannerROS" />
+        <param if="$(eval arg('rule_guidance') or arg('clearance_only'))"
+               name="TebLocalPlannerROS/min_obstacle_dist" value="0.05" />
+        <param if="$(arg rule_guidance)" name="TebLocalPlannerROS/weight_viapoint" value="28.0" />
+        <param if="$(arg rule_guidance)" name="TebLocalPlannerROS/via_points_ordered" value="true" />
     </node>
+
+    <node if="$(arg rule_guidance)" pkg="nav_global_planner" type="rule_teb.py"
+          name="rule_teb" output="screen" required="true" />
 
 
 

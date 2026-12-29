@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<sdf version="1.6">
+  <model name="crossing">
+    <link name="body">
+      <gravity>false</gravity>
+      <kinematic>true</kinematic>
+      <collision name="shell">
+        <geometry><cylinder><radius>0.18</radius><length>0.80</length></cylinder></geometry>
+      </collision>
+      <visual name="barrel">
+        <geometry><cylinder><radius>0.18</radius><length>0.80</length></cylinder></geometry>
+        <material><ambient>0.9 0.18 0.04 1</ambient><diffuse>0.9 0.18 0.04 1</diffuse></material>
+      </visual>
+      <sensor name="touch" type="contact">
+        <always_on>true</always_on>
+        <update_rate>100</update_rate>
+        <contact><collision>shell</collision></contact>
+        <plugin name="crossing_contacts" filename="libgazebo_ros_bumper.so">
+          <robotNamespace>/</robotNamespace>
+          <bumperTopicName>/crossing/contacts</bumperTopicName>
+          <frameName>world</frameName>
+        </plugin>
+      </sensor>
+    </link>
+  </model>
+</sdf>

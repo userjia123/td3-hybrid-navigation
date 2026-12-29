@@ -1,0 +1,20 @@
+trial,scenario,mode,speed,mirror,outcome,contact,duration_s,action,wait_s,bypass_s,nonempty_guides,stable_s,remaining_m,first_held_m,max_held_m,tracked_to_end,early_1m,world_remaining_m,world_first_held_m,world_early_1m,world_tracked_to_end,max_error_m,min_cylinder_gap_proxy_m,infeasible,states
+clearance_cross_1,cross,clearance,0.14,False,goal,0,31.832,teb,,,0,29.708,0.6804,0.6788,0.6788,1,0,1.223,1.1124,1,0,0.44,0.0219,7,
+clearance_cross_2,cross,clearance,0.14,True,goal,0,33.058,teb,,,0,28.044,1.9288,0.0,1.0885,0,0,0.8531,0.8394,0,1,1.528,0.063,0,
+clearance_cross_3,cross,clearance,0.18,False,goal,0,34.99,teb,,,0,33.552,0.3097,0.3246,0.3246,1,0,0.3246,0.3499,0,1,1.4609,0.0368,64,
+clearance_stop_1,stop,clearance,0.14,False,goal,0,20.964,teb,,,0,15.318,2.1156,2.1079,2.1079,1,1,1.1206,1.1357,1,1,0.6492,0.0778,0,
+clearance_stop_2,stop,clearance,0.14,True,goal,0,27.668,teb,,,0,24.598,1.0576,1.0542,1.0542,1,1,1.3804,1.3794,1,1,0.5967,0.0965,1,
+clearance_stop_3,stop,clearance,0.18,False,goal,0,20.154,teb,,,0,18.252,0.6152,0.6141,0.6141,1,0,0.7693,0.7984,0,1,0.5674,0.1095,0,
+rule_clear_1,clear,rule,0.14,False,goal,0,15.622,follow,,,0,7.846,3.0161,3.0001,3.0001,1,1,2.9937,2.9828,1,1,0.0642,0.5427,0,FOLLOW
+rule_cross_1,cross,rule,0.14,False,goal,0,24.138,yield,8.288,,0,16.27,3.0378,3.0361,3.0361,1,1,2.9934,3.0115,1,1,0.0509,0.5034,0,IDLE > FOLLOW > YIELD > FOLLOW
+rule_cross_2,cross,rule,0.14,True,goal,0,24.09,yield,8.506,,0,16.282,3.0294,3.0154,3.0154,1,1,2.9852,2.9935,1,1,0.0734,0.54,0,FOLLOW > YIELD > FOLLOW
+rule_cross_3,cross,rule,0.18,False,goal,0,22.47,yield,6.542,,0,14.574,3.0106,3.0064,3.0064,1,1,2.9855,3.0026,1,1,0.0269,0.5234,0,FOLLOW > YIELD > FOLLOW > IDLE
+rule_stop_1,stop,rule,0.14,False,goal,0,22.614,bypass,4.432,7.438,89,16.274,2.3481,2.3588,2.3588,1,1,2.3213,2.3384,1,1,0.601,0.1383,1,IDLE > FOLLOW > YIELD > BYPASS > REJOIN > FOLLOW
+rule_stop_2,stop,rule,0.14,True,goal,0,23.342,bypass,4.902,7.408,98,17.086,2.328,2.3306,2.3306,1,1,2.3141,2.3238,1,1,0.5608,0.1635,0,FOLLOW > YIELD > BYPASS > REJOIN > FOLLOW
+rule_stop_3,stop,rule,0.18,False,goal,0,21.63,bypass,3.94,6.054,96,15.562,2.3149,2.3088,2.3088,1,1,2.2726,2.2948,1,1,0.5687,0.1525,0,FOLLOW > YIELD > BYPASS > REJOIN > FOLLOW > IDLE
+teb_cross_1,cross,teb,0.14,False,goal,0,40.034,teb,,,0,39.104,0.3338,0.2924,0.2924,1,0,0.3761,0.3677,0,1,0.9137,0.0573,68,
+teb_cross_2,cross,teb,0.14,True,goal,0,21.594,teb,,,0,18.258,1.1432,1.1408,1.1408,1,1,1.285,1.2782,1,1,0.4833,0.0005,7,
+teb_cross_3,cross,teb,0.18,False,goal,0,40.596,teb,,,0,40.512,0.0657,0.0,0.0,1,0,,0.0,0,0,0.6216,0.0208,23,
+teb_stop_1,stop,teb,0.14,False,goal,0,27.976,teb,,,0,25.926,0.6841,0.683,0.683,1,0,1.0666,1.0821,1,1,0.7583,0.0673,28,
+teb_stop_2,stop,teb,0.14,True,goal,0,23.156,teb,,,0,17.734,2.0149,2.0251,2.0251,1,1,1.9891,2.0096,1,1,0.7525,0.0836,9,
+teb_stop_3,stop,teb,0.18,False,goal,0,27.666,teb,,,0,26.354,0.3661,0.3483,0.3483,1,0,0.4681,0.4475,0,1,0.7499,0.1146,23,

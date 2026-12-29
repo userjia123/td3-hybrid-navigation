@@ -4,6 +4,8 @@
 
 [Controller](src/drl_navigator/src/navigation_controller.cpp) · [TD3 training](src/TD3/train_td3.py) · [Run in Gazebo](#run-in-gazebo) · [Historical data](experiments/legacy/README.md) · [Chinese guide](docs/guide-zh.md)
 
+**Rule-guided TEB** adds a separate, training-free navigation mode. It waits for a moving obstacle, guides TEB around a persistent blockage and returns to the original route. See the [19-trial Gazebo comparison](experiments/rule-teb/README.md) for results and reproduction steps.
+
 ![ROS Noetic](https://img.shields.io/badge/ROS-Noetic-22314e)
 ![Gazebo Classic](https://img.shields.io/badge/Gazebo-Classic-e87524)
 [![License MIT](https://img.shields.io/badge/license-MIT-237c55)](LICENSE)
@@ -27,7 +29,7 @@ flowchart TD
 
 ### 1. Follow the global path
 
-The [standalone launch file](src/nav_global_planner/launch/drl_navigator_standalone.launch) configures `global_planner` for A* search with grid-based path extraction. The controller receives the path and its occupancy grid, then looks 0.50 m along the path from the active index. In the robot frame, let the selected point be $(x,y)$ and let $d_g$ be the distance to the final goal.
+The [standalone launch file](src/nav_global_planner/launch/drl_navigator_standalone.launch) configures `global_planner` for A* search with grid-based path extraction. The controller locates the nearest point on a new plan, then updates progress from the robot pose within a forward search window. The obstacle check starts at that index. A separate steering target lies 0.50 m farther along the path. In the robot frame, let the selected point be $(x,y)$ and let $d_g$ be the distance to the final goal.
 
 When the point is ahead and the absolute bearing error is at most 1 rad, the controller uses a pure-pursuit curvature and slows down for tight turns and the approach to the goal.
 
@@ -104,6 +106,8 @@ The [bootstrap script](scripts/bootstrap_ubuntu20_noetic.sh) targets Ubuntu 20.0
 ```bash
 git clone https://github.com/userjia123/td3-hybrid-navigation.git
 cd td3-hybrid-navigation
+# For the rule-guided TEB experiments on this branch
+git switch feature/rule-guided-teb
 CARTOGRAPHER_MODE=none ./scripts/bootstrap_ubuntu20_noetic.sh
 source scripts/setup_env.sh
 ./scripts/smoke_test.sh
@@ -133,6 +137,7 @@ The robot starts near the center of an 8.8 m square warehouse. In RViz, check th
 | --- | --- |
 | Hybrid with a trained Actor | `./scripts/run_navigation.sh drl amcl` |
 | TEB baseline with `teb_local_planner` installed | `./scripts/run_navigation.sh teb amcl` |
+| Rule-guided TEB with no Actor | `./scripts/run_navigation.sh rule amcl` |
 | Headless hybrid session | `NAV_GUI=false ./scripts/run_navigation.sh drl amcl` |
 
 Close each session before switching modes. For online mapping, install `cartographer_ros` and substitute `cartographer` for `amcl`. The [ROS 2 notes](ros2_migration/ROS2_MIGRATION.md) describe a future port.
@@ -145,6 +150,76 @@ rostopic pub -1 /move_base_simple/goal geometry_msgs/PoseStamped \
   '{header: {frame_id: map}, pose: {position: {x: 1.2, y: 0.0}, orientation: {w: 1.0}}}'
 ```
 
+### Test a moving obstacle in Gazebo
+
+Build the workspace after changing the C++ controller. The [crossing test](scripts/dynamic_crossing.py) starts a fresh Gazebo and ROS master for each run. It spawns a [cylinder](scripts/crossing.sdf) with collision geometry and a contact sensor. The vehicle starts at the origin and heads toward (3.60, 0) m. After the first plan, the cylinder moves at 0.14 m/s from y = −0.90 to +0.90 m at x = 2.45 m. Only the obstacle receives scripted poses. The navigation stack drives the robot using simulated sensors.
+
+Use a new output directory per trial. Both hybrid modes require a matching 2D LiDAR Actor. TEB requires the `teb_local_planner` plugin. Add `--gui` to see Gazebo and RViz, or `--speed 0` to keep the cylinder outside the aisle.
+
+```bash
+source scripts/setup_env.sh
+python3 scripts/dynamic_crossing.py drl /tmp/hybrid-01
+python3 scripts/dynamic_crossing.py guarded /tmp/guarded-01
+python3 scripts/dynamic_crossing.py teb /tmp/teb-01
+```
+
+The default `drl` mode keeps TD3 in control until the robot approaches its rejoin target. The optional `guarded` experiment adds a recovery state. If the target bearing exceeds 1 rad in magnitude, the robot stops. Two distinct costmap updates must show an unobstructed path ahead and a low-cost connection to the steering target before geometric tracking resumes. A persistent blockage can leave the vehicle waiting. This mode also stops if no rejoin point is found after a confirmed blockage. Report guarded recovery separately from a policy reaching its target unaided.
+
+Inspect `summary.json` for the state transitions and cylinder contacts. Compare `actions.json` (Actor predictions only) with `commands.json` (observed velocity commands). The match count uses a 50 ms window. `trace.csv` records Gazebo world poses, map-frame localization and distance to the **first** global plan in `plan.json`. The first sample with world x ≥ 2.85 m and map-frame path error ≤ 0.10 m counts as returning to the route after passing. Goal completion uses each stack's own tolerances. A 30 s timeout, cylinder contact or terminal navigation status ends the trial.
+
+### Let a crossing obstacle pass or guide TEB around it
+
+Rebuild with `./scripts/build_workspace.sh -j2` and source `scripts/setup_env.sh`.
+The optional [supervisor](src/nav_global_planner/src/teb_guidance/__init__.py)
+freezes the first map-frame plan for each goal. It uses timestamped LiDAR scans
+and TF to measure lateral motion in the path frame. It has no access to the
+obstacle script, Gazebo poses or the scenario label.
+
+1. **Follow and yield.** The [ROS node](src/nav_global_planner/scripts/rule_teb.py)
+   forwards TEB commands until a cluster occupies the upcoming corridor.
+   It publishes zero velocity while observing the obstacle. A clear corridor
+   for 0.4 s releases the stop. Stale scans, missing TF and stale commands
+   close the command gate.
+2. **Bypass.** At least 1.2 s of fresh, spatially stable returns and a fitted
+   transverse speed below 0.045 m/s trigger a check of both flanks. The node
+   chooses a scan-clear set of anchors, favoring the current global detour.
+   It transforms them to the local costmap frame (`odom`) and sends them to
+   `/move_base/TebLocalPlannerROS/via_points`. TEB computes the commands and
+   still checks feasibility. If no flank is available the robot stays stopped.
+3. **Rejoin.** Past the obstruction, guide points converge on the first plan.
+   Once the path ahead is clear and lateral and heading errors stay within
+   0.10 m and 15 degrees for 0.5 s, the node removes the guidance.
+
+For the longer course, the robot starts at x = −2.45 m, the obstacle crosses
+at x = 0 and the goal remains at x = 3.60 m. The logger scores each controller
+against its own first plan, including when move_base replans. Run a single
+test or the complete comparison in a new directory.
+
+```bash
+python3 scripts/dynamic_crossing.py rule /tmp/guided-01 --long --scenario stop --timeout 45
+bash scripts/benchmark_rule_teb.sh /tmp/teb-comparison
+```
+
+The batch includes original TEB, the same planner with only
+`min_obstacle_dist` increased from 0.008 to 0.05 m, and guided TEB with that
+same clearance. Each runs a crossing and a mid-aisle stop from both directions
+at 0.14 m/s, then from negative y at 0.18 m/s. An extra unobstructed run
+checks for false yielding. `decisions.json`, `via_points.json`, `teb_cmd.json`
+and `commands.json` distinguish decisions, guide points, proposals and applied
+commands. Recompute `comparison.csv` with
+`python3 scripts/compare_rule_teb.py /tmp/teb-comparison`.
+
+The straight-aisle check starts 0.40 m past the obstacle. It requires 0.5 s
+of continuous heading and position agreement. An early return additionally
+requires at least 1 m left at confirmation and another uninterrupted metre
+of progress in bounds. A vehicle that yielded on the line can meet this
+criterion without ever detouring. The `world_*` columns repeat the check
+with Gazebo poses against the same first route, using the compact map's
+known alignment with the simulator. Only the cylinder has a contact sensor.
+The geometric gap estimate uses the configured unpadded footprint.
+This single-obstacle experiment assumes a valid reference and a visible
+obstacle. It does not certify behavior in crowds or on physical hardware.
+
 ## Data and limitations
 
 **What was tested.** On Ubuntu 22.04 under WSL 2 with ROS Noetic, Gazebo Classic 11.10.2, Python 3.10 and PyTorch 1.13.1 CPU, the workspace built and completed a short training run. The hybrid node loaded the resulting Actor, and the robot reached the straight-aisle goal within the configured position tolerance. This used an existing Noetic installation. The Ubuntu 20.04 bootstrap is a separate setup path.
@@ -153,8 +228,8 @@ A separate ROS test supplied synthetic costmap, scan and pose messages to the co
 
 - Current training writes TensorBoard events to `src/TD3/runs/`, evaluation rewards to `src/TD3/results/TD3_lidar.npy` and checkpoints to `src/TD3/pytorch_models/`. Run `tensorboard --logdir src/TD3/runs` to inspect new runs.
 - The [historical CSV](experiments/legacy/scalars.csv) contains 1,315 scalar observations from 20 runs. The [legacy checkpoints](experiments/legacy/README.md) use an earlier observation convention. Train a matching 2D LiDAR Actor before running hybrid mode.
-- The tracking index advances by a lookahead step on each tracking cycle and can move ahead of the robot. If the search finds no suitable rejoin point, tracking can continue. A collision flag can trigger reverse motion at 0.05 m/s without a separate rear clearance check. **Use this implementation in simulation.**
-- A matched TEB and TD3 comparison requires identical maps, start and goal poses, localization settings and obstacle timing. The archive does not contain such a benchmark.
+- In default mode, tracking can continue if no suitable rejoin point is found. A collision flag can trigger reverse motion at 0.05 m/s without a separate rear clearance check. The cylinder sensor only reports contacts with that model. **Use this implementation in simulation.**
+- The comparison preserves the two stacks' own parameters. TEB runs under move_base with repeated global planning, while the hybrid controller retains its initial path. Goal tolerances and angular speed limits also differ. The short training run tests integration and cannot establish which algorithm performs better after training.
 
 ## Contributing and license
 
