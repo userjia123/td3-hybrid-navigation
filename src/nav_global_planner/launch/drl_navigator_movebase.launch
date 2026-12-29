@@ -11,7 +11,11 @@
     <arg name="world" default="compact_training_warehouse"/>
     <arg name="robot" default="my_robot" />
     <arg name="robot_x" default="0.0" />
-    <arg name="rule_guidance" default="false" />
+    <arg name="td3_guidance" default="false" />
+    <arg name="guide_model" default="" />
+    <arg name="guide_noise" default="0.0" />
+    <arg name="guide_seed" default="0" />
+    <arg name="rule_guidance" default="$(arg td3_guidance)" />
     <arg name="clearance_only" default="false" />
     <arg name="robot_y" value="0.0" />
     <arg name="robot_z" value="0.0" />
@@ -109,7 +113,12 @@
     </node>
 
     <node if="$(arg rule_guidance)" pkg="nav_global_planner" type="rule_teb.py"
-          name="rule_teb" output="screen" required="true" />
+          name="rule_teb" output="screen" required="true">
+        <param name="td3_guidance" value="$(arg td3_guidance)" type="bool" />
+        <param name="guide_model" value="$(arg guide_model)" type="str" />
+        <param name="guide_noise" value="$(arg guide_noise)" type="double" />
+        <param name="guide_seed" value="$(arg guide_seed)" type="int" />
+    </node>
 
 
 

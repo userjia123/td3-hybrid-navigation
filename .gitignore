@@ -12,6 +12,7 @@
 .pytest_cache/
 
 # Training outputs (keep directories with .gitkeep when needed)
+/guide_runs/
 /src/TD3/results/*
 /src/TD3/runs/*
 /src/TD3/pytorch_models/*

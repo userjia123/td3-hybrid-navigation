@@ -13,6 +13,7 @@ from nav_msgs.msg import Path
 from sensor_msgs.msg import LaserScan
 from std_msgs.msg import String
 from teb_guidance import Route, Supervisor
+from teb_guidance.learned import GuideActor, LearnedSupervisor
 
 
 def transform(listener, target, source, stamp):
@@ -24,6 +25,12 @@ def transform(listener, target, source, stamp):
 
 class RuleNode:
     def __init__(self):
+        self.policy = None
+        if rospy.get_param("~td3_guidance", False):
+            self.policy = GuideActor(rospy.get_param("~guide_model"),
+                                     rospy.get_param("~guide_noise", 0.),
+                                     rospy.get_param("~guide_seed", 0))
+            rospy.loginfo("Loaded TD3 guide %s", self.policy.digest)
         self.tf = tf.TransformListener()
         self.lock = threading.Lock()
         self.rule = self.scan = self.goal = None
@@ -74,7 +81,9 @@ class RuleNode:
                 return
             if self.rule is None:
                 try:
-                    self.rule = Supervisor(Route(xy))
+                    route = Route(xy)
+                    self.rule = (LearnedSupervisor(route, self.policy)
+                                 if self.policy is not None else Supervisor(route))
                 except ValueError:
                     return
             self.live = xy
@@ -146,7 +155,14 @@ class RuleNode:
                 self.report("HOLD", reason=str(exc))
             return
 
-        rule.update(stamp.to_sec(), (*base, yaw), points, live)
+        try:
+            rule.update(stamp.to_sec(), (*base, yaw), points, live)
+        except (FloatingPointError, ValueError) as exc:
+            with self.lock:
+                self.enabled = False
+                self.stop()
+                self.report("HOLD", reason=str(exc))
+            return
         via = [to_odom @ p + offset for p in rule.via_points()]
         with self.lock:
             if self.rule is not rule:
@@ -156,9 +172,12 @@ class RuleNode:
             self.enabled = rule.state != "YIELD"
             if not self.enabled:
                 self.output.publish(Twist())
+            info = {}
+            if self.policy is not None:
+                info.update(guide_sha256=self.policy.digest, policy=rule.sample)
             self.report(rule.state, progress=rule.progress, error=rule.error,
                         heading=rule.angle, block=rule.block, lateral_speed=rule.speed,
-                        side=rule.side, count=len(via), stamp=stamp.to_sec())
+                        side=rule.side, count=len(via), stamp=stamp.to_sec(), **info)
 
 
 if __name__ == "__main__":

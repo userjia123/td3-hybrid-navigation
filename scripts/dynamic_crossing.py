@@ -55,7 +55,7 @@ def distance(x, y, path):
 
 def trial(args, launch):
     hybrid = args.mode in ("drl", "guarded")
-    obstacle_x = X + args.start_x
+    obstacle_x = X + args.start_x + args.shift_x
     direction = -1 if args.mirror else 1
 
     def wait(predicate, label, timeout=50):
@@ -126,7 +126,7 @@ def trial(args, launch):
         ("/move_base/status", GoalStatusArray, status),
     ]
     subs = [rospy.Subscriber(n, cls, cb, queue_size=20) for n, cls, cb in topics]
-    if args.mode == "rule":
+    if args.mode in ("rule", "td3-teb"):
         subs += [rospy.Subscriber("/rule_teb/decision", String, decision, queue_size=20),
                  rospy.Subscriber("/move_base/TebLocalPlannerROS/via_points", Plan, guide, queue_size=10),
                  rospy.Subscriber("/rule_teb/teb_cmd", Twist, velocity(proposals), queue_size=20)]
@@ -144,7 +144,7 @@ def trial(args, launch):
     if hybrid:
         rospy.wait_for_service("/DRLforSpeed", timeout=30)
         wait(lambda: subs[7].get_num_connections(), "policy telemetry")
-    if args.mode == "rule":
+    if args.mode in ("rule", "td3-teb"):
         wait(lambda: decisions and subs[-1].get_num_connections(), "rule supervisor and TEB")
     wait(lambda: all(k in latest for k in ("grid", "models", "bumper"))
          and listener.canTransform("map", "base_footprint", rospy.Time())
@@ -167,7 +167,7 @@ def trial(args, launch):
         if rows and t - rows[-1]["t"] < 0.04:
             time.sleep(0.002)
             continue
-        limit = {"cross": Y, "stop": 0.0, "clear": -Y}[args.scenario]
+        limit = {"cross": Y, "stop": direction*args.stop_y, "clear": -Y}[args.scenario]
         obj.pose.position.y = direction * min(limit, -Y + args.speed*t)
         result = move(obj)
         if not result.success:
@@ -228,7 +228,17 @@ def trial(args, launch):
             since = None
     states = [d["state"] for _, d in decisions]
     states = [s for i, s in enumerate(states) if not i or s != states[i-1]]
+    policy = [(a, d["policy"]) for a, d in decisions if d.get("policy")]
+    digest = None
+    if args.mode == "td3-teb":
+        digest = hashlib.sha256(args.guide_model.read_bytes()).hexdigest()
+        if {d["guide_sha256"] for _,d in decisions if "guide_sha256" in d} != {digest}:
+            raise RuntimeError("TD3 supervisor did not confirm the requested guide weights")
     summary = dict(mode=args.mode, speed=args.speed, outcome=outcome, time=rows[-1]["t"],
+                   stop_y=args.stop_y, guide_sha256=digest, guide_calls=len(policy),
+                   guided_actions=sum(p["result"] == "guided" for _,p in policy),
+                   rule_fallbacks=sum(p["result"] == "rule_fallback" for _,p in policy),
+                   guide_noise=args.guide_noise, guide_seed=args.guide_seed,
                    start_x=args.start_x, goal_x=GOAL, obstacle_x=obstacle_x,
                    scenario=args.scenario, mirror=args.mirror, states=states,
                    stable_s=confirmed["t"] if confirmed else None,
@@ -243,6 +253,9 @@ def trial(args, launch):
                    actor_sha256=hashlib.sha256(ACTOR.read_bytes()).hexdigest() if hybrid else None,
                    actor_calls=len(actions), matched_commands=matched,
                    transitions=relative(events), contacts=relative(contacts))
+    if args.mode == "td3-teb":
+        from teb_guidance.learned import decision_counts
+        summary.update(decision_counts(policy))
     print(json.dumps(summary, indent=2), flush=True)
     with (args.out / "trace.csv").open("w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=rows[0])
@@ -250,13 +263,19 @@ def trial(args, launch):
         writer.writerows(rows)
     for name, data in [("summary", summary), ("plan", points), ("actions", relative(actions)),
                        ("commands", relative(commands)), ("decisions", relative(decisions)),
-                       ("via_points", relative(guides)), ("teb_cmd", relative(proposals))]:
+                       ("via_points", relative(guides)), ("teb_cmd", relative(proposals)),
+                       ("guide_actions", relative(policy))]:
         (args.out / (name + ".json")).write_text(json.dumps(data, indent=2) + "\n")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["drl", "guarded", "teb", "clearance", "rule"])
+    parser.add_argument("mode", choices=["drl", "guarded", "teb", "clearance", "rule", "td3-teb"])
+    parser.add_argument("--guide-model", type=Path, default=HERE.parent/"guide_runs/default/actor.npz")
+    parser.add_argument("--guide-seed", type=int, default=0)
+    parser.add_argument("--guide-noise", type=float, default=0.)
+    parser.add_argument("--shift-x", type=float, default=0., help="Obstacle x offset in metres")
+    parser.add_argument("--stop-y", type=float, default=0., help="World y at which the cylinder stops")
     parser.add_argument("out", type=Path, help="New directory for this trial")
     parser.add_argument("--gui", action="store_true")
     parser.add_argument("--scenario", choices=["cross", "stop", "clear"], default="cross")
@@ -265,6 +284,13 @@ def main():
     parser.add_argument("--speed", type=float, default=0.14, help="Crossing speed (m/s)")
     parser.add_argument("--timeout", type=float, default=30, help="Simulation seconds")
     args = parser.parse_args()
+    if not (abs(args.shift_x) <= .25 and abs(args.stop_y) <= .25
+            and 0 <= args.guide_noise <= 1 and 0 <= args.guide_seed < 2**31):
+        parser.error("Invalid obstacle offset, exploration noise or seed")
+    if args.mode == "td3-teb":
+        if not args.guide_model.is_file():
+            parser.error("Missing guide model: " + str(args.guide_model))
+        args.guide_model = args.guide_model.resolve()
     if not (0 <= args.speed <= 1 and 0 < args.timeout <= 600):
         parser.error("Expected speed in [0, 1] and timeout in (0, 600]")
     hybrid = args.mode in ("drl", "guarded")
@@ -284,6 +310,9 @@ def main():
         cmd.append("robot_x:=" + str(args.start_x))
     if args.mode == "rule":
         cmd.append("rule_guidance:=true")
+    if args.mode == "td3-teb":
+        cmd.extend(["td3_guidance:=true", "guide_model:=" + str(args.guide_model),
+                    "guide_noise:=" + str(args.guide_noise), "guide_seed:=" + str(args.guide_seed)])
     if args.mode == "clearance":
         cmd.append("clearance_only:=true")
     with (args.out / "launch.log").open("w") as log:

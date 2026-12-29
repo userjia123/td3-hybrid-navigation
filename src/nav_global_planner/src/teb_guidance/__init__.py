@@ -85,17 +85,33 @@ class Supervisor:
                 best = (s, d, low, high)
         return best
 
+    def _preferred_side(self, live):
+        if not len(live):
+            return 0
+        delta = live - self.route.at(self.block)
+        return int(np.sign(delta[np.argmin(np.sum(delta*delta, axis=1))]
+                           @ self.route.frame(self.block)[1]))
+
+    def _clearance(self, anchors, points):
+        prev = self.route.point(self.progress, self.error)
+        free = math.inf
+        for s, d in anchors:
+            p = self.route.point(s, d)
+            samples = np.linspace(prev, p, 10)
+            dist2 = np.sum((samples[:, None, :] - points[None, :, :])**2, axis=2)
+            free = min(free, math.sqrt(float(dist2.min())))
+            prev = p
+        return free
+
+    def _decide_bypass(self, points, live, stable):
+        return stable and self._bypass(points, live)
+
     def _bypass(self, points, live):
         """Check each swept approach against the scan. Prefer TEB's current side."""
         s = self.block
-        # Never pull a trajectory through a blocked goal.
         if self.route.length - s < .85:
             return False
-        preferred = 0
-        if len(live):
-            delta = live - self.route.at(s)
-            preferred = np.sign(delta[np.argmin(np.sum(delta*delta, axis=1))]
-                                @ self.route.frame(s)[1])
+        preferred = self._preferred_side(live)
         candidates = []
         for sign, edge in [(1, self.history[-1][3]), (-1, self.history[-1][2])]:
             offset = edge + sign * .405
@@ -104,14 +120,7 @@ class Supervisor:
             anchors = [(s-.36, offset*.80), (s, offset), (s+.26, offset*.91),
                        (s+.61, offset*.45), (s+.95, 0.)]
             anchors = [(a, b) for a, b in anchors if self.progress+.10 < a < self.route.length]
-            via = [self.route.point(a, b) for a, b in anchors]
-            prev = self.route.point(self.progress, self.error)
-            free = math.inf
-            for p in via:
-                samples = np.linspace(prev, p, 10)
-                dist2 = np.sum((samples[:, None, :] - points[None, :, :])**2, axis=2)
-                free = min(free, math.sqrt(float(dist2.min())))
-                prev = p
+            free = self._clearance(anchors, points)
             if free >= .30:
                 score = min(free, .45) - .15*abs(offset) + .15*(preferred == sign)
                 candidates.append((score, sign, anchors))
@@ -161,8 +170,9 @@ class Supervisor:
                 return
             dt = times - times.mean()
             self.speed = float(dt @ lateral / (dt @ dt))
-            if (abs(self.speed) < .045 and np.ptp(lateral) < .085
-                    and np.ptp(along) < .10 and self._bypass(points, live)):
+            stable = (abs(self.speed) < .045 and np.ptp(lateral) < .085
+                      and np.ptp(along) < .10)
+            if self._decide_bypass(points, live, bool(stable)):
                 self.state = "BYPASS"
             return
         if self.progress > self.block+.40:

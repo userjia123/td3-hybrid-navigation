@@ -17,6 +17,11 @@ if [[ ! -f "$ROS_SETUP" ]]; then
 fi
 source "$ROS_SETUP"
 
+# Optional source-built TEB overlay for machines without an apt installation.
+if [[ -n "${TEB_SETUP:-}" ]]; then
+  source "$TEB_SETUP" --extend
+fi
+
 # Cartographer may be installed by apt or in an isolated source workspace.
 CARTOGRAPHER_SETUP="${CARTOGRAPHER_SETUP:-}"
 if [[ -z "$CARTOGRAPHER_SETUP" ]]; then
