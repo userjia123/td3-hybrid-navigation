@@ -24,6 +24,7 @@ python3 -c "import torch; from torch.utils.tensorboard import SummaryWriter"
 python3 -c "from teb_guidance import Route, Supervisor"
 python3 "$WORKSPACE_ROOT/src/nav_global_planner/test/test_teb_guidance.py"
 python3 "$WORKSPACE_ROOT/src/TD3/test_guide_td3.py"
+bash "$WORKSPACE_ROOT/scripts/train_td3_teb.sh" --help | grep -F -- '--eval-only' >/dev/null
 roslaunch td3_navigation train.launch --nodes >/dev/null
 roslaunch nav_global_planner drl_navigator_movebase.launch --nodes >/dev/null
 roslaunch nav_global_planner drl_navigator_movebase.launch rule_guidance:=true --nodes | grep -Fx /rule_teb
