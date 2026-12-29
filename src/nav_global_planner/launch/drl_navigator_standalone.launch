@@ -4,6 +4,7 @@
     <!--      参数定义部分       -->
     <!--=========================-->
     <arg name="map" default="compact"/>
+    <arg name="rejoin_guard" default="false"/>
     <arg name="use_cartographer" default="false"/>
     <arg name="gui" default="$(optenv NAV_GUI true)"/>
     <arg name="publish_odom_tf" default="$(eval not arg('use_cartographer'))"/>
@@ -101,6 +102,7 @@
 
         <!-- 障碍物检测参数 -->
         <param name="obstacle_threshold" value="70" />
+        <param name="rejoin_guard" value="$(arg rejoin_guard)" />
         <param name="safe_cost_threshold" value="25" />
         <param name="obstacle_check_distance" value="1.2" />
         <param name="obstacle_enter_cycles" value="3" />

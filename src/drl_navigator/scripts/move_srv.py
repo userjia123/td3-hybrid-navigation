@@ -11,6 +11,7 @@ import tf
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from geometry_msgs.msg import Twist
 
 from drl_navigator.srv import srvmsgs, srvmsgsResponse
 
@@ -81,6 +82,11 @@ def handle_request(request):
     action = policy.get_action(state)
     linear_velocity = ((float(action[0]) + 1.0) * 0.5) * max_linear_velocity
     angular_velocity = float(action[1]) * max_angular_velocity
+    # Only actual neural-network predictions appear on this diagnostic topic.
+    if policy_cmd.get_num_connections():
+        cmd = Twist()
+        cmd.linear.x, cmd.angular.z = linear_velocity, angular_velocity
+        policy_cmd.publish(cmd)
     return srvmsgsResponse(linear_velocity, angular_velocity)
 
 
@@ -100,6 +106,7 @@ if __name__ == "__main__":
 
     car = RealCar(environment_dim)
     policy = TD3Policy(environment_dim + 4, 2, model_path)
+    policy_cmd = rospy.Publisher("~policy_cmd", Twist, queue_size=5)
     server = rospy.Service("DRLforSpeed", srvmsgs, handle_request)
     rospy.loginfo("DRLforSpeed service is ready")
     rospy.spin()

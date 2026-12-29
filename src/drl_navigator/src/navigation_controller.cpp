@@ -63,6 +63,7 @@ NavigationController::NavigationController()
   private_nh_.param("angular_gain", angular_gain_, 0.80);
   private_nh_.param("robot_half_width", robot_half_width_, 0.22);
   private_nh_.param("unknown_is_obstacle", unknown_is_obstacle_, true);
+  private_nh_.param("rejoin_guard", rejoin_guard_, false);
   private_nh_.param("state_machine_frequency", state_machine_frequency, 10.0);
 
   obstacle_enter_cycles_ = std::max(1, obstacle_enter_cycles_);
@@ -146,6 +147,9 @@ void NavigationController::stateMachineLoop(const ros::TimerEvent& /*event*/)
     case OBSTACLE:
       handleObstacleState();
       break;
+    case WAIT_FOR_CLEAR:
+      handleWaitForClear();
+      break;
     case POSE_ADJUSTMENT:
       handlePoseAdjustmentState();
       break;
@@ -163,7 +167,6 @@ void NavigationController::handleIdleState()
   publishVelocity(0.0, 0.0);
   if (has_costmap_ && has_global_path_ && !global_path_.poses.empty())
   {
-    updateClosestPathIndex();
     transitionTo(NAVIGATING);
   }
 }
@@ -177,11 +180,13 @@ void NavigationController::handleNavigatingState()
     return;
   }
 
-  if (path_updated_)
+  // Obstacle checks start at measured progress, not at the steering target.
+  if (!updateClosestPathIndex())
   {
-    updateClosestPathIndex();
-    path_updated_ = false;
+    publishVelocity(0.0, 0.0);
+    return;
   }
+  path_updated_ = false;
 
   geometry_msgs::PoseStamped final_pose_base;
   if (!transformPathPoseToBase(global_path_.poses.size() - 1, final_pose_base))
@@ -202,11 +207,19 @@ void NavigationController::handleNavigatingState()
   if (checkObstacleAhead())
   {
     ++obstacle_hit_count_;
-    if (obstacle_hit_count_ >= obstacle_enter_cycles_ && findSafePath())
+    if (obstacle_hit_count_ >= obstacle_enter_cycles_)
     {
-      transitionTo(OBSTACLE);
-      publishVelocity(0.0, 0.0);
-      return;
+      if (findSafePath())
+      {
+        transitionTo(OBSTACLE);
+        publishVelocity(0.0, 0.0);
+        return;
+      }
+      if (rejoin_guard_)
+      {
+        publishVelocity(0.0, 0.0);
+        return;
+      }
     }
   }
   else
@@ -214,22 +227,8 @@ void NavigationController::handleNavigatingState()
     obstacle_hit_count_ = 0;
   }
 
-  std::size_t lookahead_index = target_index_;
-  double accumulated_distance = 0.0;
-  while (lookahead_index + 1 < global_path_.poses.size() &&
-         accumulated_distance < lookahead_distance_)
-  {
-    const geometry_msgs::Point& current =
-        global_path_.poses[lookahead_index].pose.position;
-    const geometry_msgs::Point& next =
-        global_path_.poses[lookahead_index + 1].pose.position;
-    accumulated_distance += std::hypot(next.x - current.x, next.y - current.y);
-    ++lookahead_index;
-  }
-  target_index_ = lookahead_index;
-
   geometry_msgs::PoseStamped target_base;
-  if (!transformPathPoseToBase(target_index_, target_base))
+  if (!transformPathPoseToBase(lookaheadIndex(), target_base))
   {
     publishVelocity(0.0, 0.0);
     return;
@@ -285,6 +284,17 @@ void NavigationController::handleObstacleState()
     return;
   }
 
+  // Optional simulation experiment. If the policy turns too far away from
+  // the rejoin point, hold position until the original corridor clears.
+  if (rejoin_guard_ && std::fabs(std::atan2(y, x)) > 1.0)
+  {
+    publishVelocity(0.0, 0.0);
+    last_checked_grid_ = global_costmap_.header.stamp;
+    clear_grids_ = 0;
+    transitionTo(WAIT_FOR_CLEAR);
+    return;
+  }
+
   if (!client_.exists())
   {
     ROS_WARN_THROTTLE(2.0, "DRL velocity service is unavailable");
@@ -321,6 +331,32 @@ void NavigationController::handleObstacleState()
                              max_linear_speed_),
                   clampValue(service.response.wz, -max_angular_speed_,
                              max_angular_speed_));
+}
+
+void NavigationController::handleWaitForClear()
+{
+  publishVelocity(0.0, 0.0);
+  if (!has_global_path_ || path_updated_)
+  {
+    transitionTo(IDLE);
+    return;
+  }
+  if (!has_costmap_ || global_costmap_.header.stamp <= last_checked_grid_)
+  {
+    return;
+  }
+  last_checked_grid_ = global_costmap_.header.stamp;
+  // Count distinct grid updates, not controller timer ticks.
+  if (!updateClosestPathIndex() || checkObstacleAhead() || !connectorClear())
+  {
+    clear_grids_ = 0;
+    return;
+  }
+  if (++clear_grids_ >= 2)
+  {
+    obstacle_hit_count_ = 0;
+    transitionTo(NAVIGATING);
+  }
 }
 
 void NavigationController::handlePoseAdjustmentState()
@@ -370,22 +406,26 @@ void NavigationController::transitionTo(const states new_state)
   current_state_ = new_state;
 }
 
-void NavigationController::updateClosestPathIndex()
+bool NavigationController::updateClosestPathIndex()
 {
-  if (global_path_.poses.empty())
-  {
-    target_index_ = 0;
-    return;
-  }
-
+  // Search the whole plan once. Then follow the current branch so a crossing
+  // or a hairpin cannot jump the obstacle window to a later part of the plan.
+  const std::size_t begin = path_updated_ ? 0 : target_index_;
   double closest_distance = std::numeric_limits<double>::max();
-  std::size_t closest_index = 0;
-  for (std::size_t i = 0; i < global_path_.poses.size(); ++i)
+  std::size_t closest_index = begin;
+  double along_path = 0.0;
+  for (std::size_t i = begin; i < global_path_.poses.size(); ++i)
   {
+    if (!path_updated_ && i > begin)
+    {
+      const auto& prev = global_path_.poses[i - 1].pose.position;
+      const auto& point = global_path_.poses[i].pose.position;
+      along_path += std::hypot(point.x - prev.x, point.y - prev.y);
+    }
     geometry_msgs::PoseStamped pose_base;
     if (!transformPathPoseToBase(i, pose_base))
     {
-      continue;
+      return false;
     }
     const double distance = std::hypot(pose_base.pose.position.x,
                                        pose_base.pose.position.y);
@@ -394,8 +434,13 @@ void NavigationController::updateClosestPathIndex()
       closest_distance = distance;
       closest_index = i;
     }
+    if (!path_updated_ && along_path >= lookahead_distance_)
+    {
+      break;
+    }
   }
   target_index_ = closest_index;
+  return closest_index < global_path_.poses.size();
 }
 
 bool NavigationController::transformPathPoseToBase(
@@ -425,6 +470,53 @@ bool NavigationController::transformPathPoseToBase(
     ROS_WARN_THROTTLE(2.0, "Path transform failed: %s", error.what());
     return false;
   }
+}
+
+std::size_t NavigationController::lookaheadIndex() const
+{
+  std::size_t index = target_index_;
+  double distance = 0.0;
+  while (index + 1 < global_path_.poses.size() && distance < lookahead_distance_)
+  {
+    const auto& a = global_path_.poses[index].pose.position;
+    const auto& b = global_path_.poses[index + 1].pose.position;
+    distance += std::hypot(b.x - a.x, b.y - a.y);
+    ++index;
+  }
+  return index;
+}
+
+bool NavigationController::connectorClear() const
+{
+  // The standalone planner publishes an axis-aligned grid and path in map.
+  tf::StampedTransform base;
+  try
+  {
+    tf_listener_->lookupTransform(map_frame_, base_frame_, ros::Time(0), base);
+  }
+  catch (const tf::TransformException&)
+  {
+    return false;
+  }
+  const double x = base.getOrigin().x(), y = base.getOrigin().y();
+  const auto& goal = global_path_.poses[lookaheadIndex()].pose.position;
+  const double dx = goal.x - x, dy = goal.y - y;
+  const double length = std::hypot(dx, dy);
+  const double step = global_costmap_.info.resolution * 0.5;
+  if (step <= 0.0 || length > obstacle_check_distance_)
+  {
+    return false;
+  }
+  const int steps = std::max(1, static_cast<int>(std::ceil(length / step)));
+  for (int i = 0; i <= steps; ++i)
+  {
+    int cost = 0;
+    if (!mapCost(x + dx * i / steps, y + dy * i / steps, cost) || !isSafeCost(cost))
+    {
+      return false;
+    }
+  }
+  return true;
 }
 
 bool NavigationController::checkObstacleAhead()
@@ -507,19 +599,27 @@ bool NavigationController::findSafePath()
 
 bool NavigationController::pathPointCost(const std::size_t index, int& cost) const
 {
-  if (!has_costmap_ || index >= global_path_.poses.size() ||
-      global_costmap_.info.resolution <= 0.0 ||
+  if (index >= global_path_.poses.size())
+  {
+    return false;
+  }
+  const auto& point = global_path_.poses[index].pose.position;
+  return mapCost(point.x, point.y, cost);
+}
+
+bool NavigationController::mapCost(double x, double y, int& cost) const
+{
+  if (!has_costmap_ || global_costmap_.info.resolution <= 0.0 ||
       global_costmap_.info.width == 0 || global_costmap_.info.height == 0)
   {
     return false;
   }
 
-  const geometry_msgs::Point& point = global_path_.poses[index].pose.position;
   const double origin_x = global_costmap_.info.origin.position.x;
   const double origin_y = global_costmap_.info.origin.position.y;
   const double resolution = global_costmap_.info.resolution;
-  const int map_x = static_cast<int>(std::floor((point.x - origin_x) / resolution));
-  const int map_y = static_cast<int>(std::floor((point.y - origin_y) / resolution));
+  const int map_x = static_cast<int>(std::floor((x - origin_x) / resolution));
+  const int map_y = static_cast<int>(std::floor((y - origin_y) / resolution));
 
   if (map_x < 0 || map_y < 0 ||
       map_x >= static_cast<int>(global_costmap_.info.width) ||
@@ -531,6 +631,10 @@ bool NavigationController::pathPointCost(const std::size_t index, int& cost) con
   const std::size_t data_index =
       static_cast<std::size_t>(map_y) * global_costmap_.info.width +
       static_cast<std::size_t>(map_x);
+  if (data_index >= global_costmap_.data.size())
+  {
+    return false;
+  }
   cost = static_cast<int>(global_costmap_.data[data_index]);
   return true;
 }
