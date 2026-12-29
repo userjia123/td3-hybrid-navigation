@@ -6,6 +6,7 @@ import json
 import math
 from pathlib import Path
 from statistics import median
+import sys
 import numpy as np
 
 
@@ -48,7 +49,7 @@ def measure(path):
     mode, sc = s["mode"], s["scenario"]
     expected = "0.008" if mode == "teb" else "0.05"
     assert "TebLocalPlannerROS/min_obstacle_dist: " + expected in log
-    assert ("TebLocalPlannerROS/via_points_ordered: True" in log) == (mode == "rule")
+    assert ("TebLocalPlannerROS/via_points_ordered: True" in log) == (mode in ("rule","td3-teb"))
     with (path/"trace.csv").open(newline="") as f:
         rows = list(csv.DictReader(f))
     def col(k):
@@ -97,15 +98,19 @@ def measure(path):
     wait_cmds = []
     if wait_end:
         wait_cmds = [(v,w) for a,v,w in load("commands") if wait_start+.10 < a < wait_end-.10]
-    if mode == "rule":
+    if mode in ("rule","td3-teb"):
         assert decisions and len(load("teb_cmd")) and len(guides) == s["guides"]
         assert "Traceback (most recent call last)" not in log
         if wait_end:
             assert wait_cmds and max(abs(v)+abs(w) for v,w in wait_cmds)<1.e-6
         if bypass is not None:
             assert guides and any(a >= guides[-1][0] and not p for a,_,p in load("via_points"))
+        if mode == "td3-teb":
+            assert s["guide_noise"] == 0. and s["guide_sha256"]
+            assert {d["guide_sha256"] for _,d in decisions if "guide_sha256" in d} == {s["guide_sha256"]}
+            assert len(load("guide_actions")) == s["guide_calls"]
     action = "bypass" if bypass is not None else "yield" if wait_start is not None else "follow"
-    if mode != "rule":
+    if mode not in ("rule","td3-teb"):
         action = "teb"
     result = dict(trial=path.name, scenario=sc, mode=mode, speed=s["speed"], mirror=s["mirror"],
                   outcome=s["outcome"], contact=int(bool(s["contacts"])), duration_s=t[-1],
@@ -132,12 +137,25 @@ def main():
     rows = [measure(p.parent) for p in sorted(args.directory.glob("*/summary.json"))]
     if not rows:
         parser.error("No runs found")
+    if any(row["mode"]=="td3-teb" for row in rows):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"src/nav_global_planner/src"))
+        from teb_guidance.learned import decision_counts
+        for row in rows:
+            directory = args.directory/row["trial"]
+            s = json.loads((directory/"summary.json").read_text())
+            for field in ("guide_sha256","guide_calls","guided_actions","rule_fallbacks"):
+                row[field] = s.get(field)
+            actions = (json.loads((directory/"guide_actions.json").read_text())
+                       if row["mode"]=="td3-teb" else [])
+            row.update(decision_counts(actions))
+        if len({r["guide_sha256"] for r in rows if r["mode"]=="td3-teb"}) != 1:
+            parser.error("Mixed TD3 actors. Use a single export per comparison.")
     with (args.directory/"comparison.csv").open("w",newline="",encoding="utf8") as f:
         writer = csv.DictWriter(f, fieldnames=rows[0])
         writer.writeheader()
         writer.writerows(rows)
     for sc in ("cross","stop","clear"):
-        for mode in ("teb","clearance","rule"):
+        for mode in ("teb","clearance","rule","td3-teb"):
             trials = [r for r in rows if r["mode"]==mode and r["scenario"]==sc]
             if not trials:
                 continue

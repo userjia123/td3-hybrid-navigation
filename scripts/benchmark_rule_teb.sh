@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
 # Source scripts/setup_env.sh after building the workspace.
 set -eo pipefail
-if [[ $# -ne 1 ]]; then
-    echo "Usage: bash scripts/benchmark_rule_teb.sh NEW_RESULTS_DIR" >&2
+if [[ $# -lt 1 || $# -gt 2 ]]; then
+    echo "Usage: bash scripts/benchmark_rule_teb.sh NEW_RESULTS_DIR [GUIDE_ACTOR.npz]" >&2
     exit 2
 fi
 here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 out="$1"
+model="${2:-}"
+if [[ -n "$model" ]]; then
+    python3 -c 'from teb_guidance.learned import GuideActor; import sys; print(GuideActor(sys.argv[1]).digest)' "$model"
+fi
 mkdir -- "$out" # Do not mix previous results with a new batch.
 trial() {
     local mode=$1 situation=$2 run=$3
@@ -23,7 +27,13 @@ for run in 1 2 3; do
         for mode in teb clearance rule; do
             trial "$mode" "$situation" "$run" "${args[@]}"
         done
+        if [[ -n "$model" ]]; then
+            trial td3-teb "$situation" "$run" "${args[@]}" --guide-model "$model"
+        fi
     done
 done
 trial rule clear 1
+if [[ -n "$model" ]]; then
+    trial td3-teb clear 1 --guide-model "$model"
+fi
 python3 "$here/compare_rule_teb.py" "$out"
